@@ -654,9 +654,7 @@ private fun Ctx.londonPlatform(origin: Float) {
     val ground = gy(origin)
     fun at(dx: Float, up: Float) = Offset(x + dx * h, ground - up * h)
     val iron = p.near
-    val trim = lerp(iron, p.light, 0.38f)
-    val engine = origin - 0.315f
-    d.train(sx(engine, SceneLayer.NEAR), gy(engine), 0.18f, iron, p, 1f)
+    steamEngine(origin - 0.315f, 0.18f)
 
     // Riveted canopy above the engine. Its clock is a painted station landmark.
     d.drawLine(iron, at(-0.43f, 0f), at(-0.43f, 0.44f), h * 0.019f)
@@ -681,12 +679,39 @@ private fun Ctx.londonPlatform(origin: Float) {
     d.drawLine(iron, clock, at(-0.14f, 0.327f), h * 0.006f, StrokeCap.Round)
     d.drawLine(iron, clock, at(-0.12f, 0.349f), h * 0.005f, StrokeCap.Round)
     d.drawCircle(iron, h * 0.005f, clock)
+}
 
-    // Brass rims and connecting rod on the three driving wheels.
-    val axle = Offset(sx(engine, SceneLayer.NEAR), gy(engine) - 0.0198f * h)
-    fun hub(i: Int) = axle + Offset((0.02f + 0.36f * i) * 0.18f * h, 0f)
-    for (i in 0..2) d.drawCircle(trim, h * 0.015f, hub(i), style = Stroke(h * 0.003f))
-    d.drawLine(trim, hub(0), hub(2), h * 0.004f, StrokeCap.Round)
+// The fittings share the coordinate system of DrawScope.train, including
+// the cab window and the centres of its three driving wheels.
+private fun Ctx.steamEngine(wx: Float, scale: Float) {
+    val x = sx(wx, SceneLayer.NEAR)
+    val ground = gy(wx)
+    val unit = scale * h
+    fun at(dx: Float, up: Float) = Offset(x + dx * unit, ground - up * unit)
+    val brass = lerp(p.near, p.light, 0.52f)
+    val iron = lerp(p.near, p.mid, 0.32f)
+    d.train(x, ground, scale, iron, p, 1f)
+
+    // Overhanging roof, window frame, boiler bands and flared chimney lip.
+    d.drawLine(p.near, at(-0.43f, 0.85f), at(0.08f, 0.85f), unit * 0.06f)
+    d.drawRect(brass, at(-0.295f, 0.755f), Size(0.17f * unit, 0.18f * unit),
+        style = Stroke(width = 0.025f * unit))
+    d.drawRect(p.skyBottom, at(-0.28f, 0.74f), Size(0.14f * unit, 0.15f * unit),
+        alpha = (1f - p.lightAlpha) * 0.65f)
+    for (band in listOf(0.2f, 0.62f)) {
+        d.drawLine(brass, at(band, 0.58f), at(band, 0.24f), unit * 0.026f)
+    }
+    d.drawLine(p.near, at(0.71f, 0.82f), at(0.93f, 0.82f), unit * 0.06f)
+    val lamp = at(0.95f, 0.46f)
+    d.drawCircle(brass, 0.065f * unit, lamp)
+    d.glow(lamp.x, lamp.y, 0.045f * unit, p, 1f)
+
+    fun hub(i: Int) = at(0.02f + 0.36f * i, 0.11f)
+    for (i in 0..2) {
+        d.drawCircle(brass, unit * 0.085f, hub(i), style = Stroke(unit * 0.017f))
+        d.drawCircle(brass, unit * 0.028f, hub(i))
+    }
+    d.drawLine(brass, hub(0), hub(2), unit * 0.022f, StrokeCap.Round)
 }
 
 private fun Ctx.seg0London(layer: SceneLayer) {
@@ -1007,10 +1032,11 @@ private fun Ctx.seg4Paris(layer: SceneLayer) {
             groundStrip(a4 - 0.1f, a5 + 0.05f, near)
             if (pairedTravellers) {
                 parisArch(a4 + 0.15f)
+                steamEngine(a4 + 0.55f, 0.2f)
             } else {
                 d.bigArch(sx(a4 + 0.15f, layer), gy(a4 + 0.15f), 0.35f * h, 0.22f * h, near)
+                d.train(sx(a4 + 0.55f, layer), gy(a4 + 0.55f), 0.2f, near, p, 1f)
             }
-            d.train(sx(a4 + 0.55f, layer), gy(a4 + 0.55f), 0.2f, near, p, 1f)
             val lamp = if (pairedTravellers) a4 - 0.075f else a4 + 0.02f
             d.lamppost(sx(lamp, layer), gy(lamp), 0.2f * h, near, p, 1f)
             d.lamppost(sx(a4 + 1.0f, layer), gy(a4 + 1.0f), 0.19f * h, near, p, 1f)

@@ -1,7 +1,6 @@
 package com.boxowl.aroundtheworld.expedition
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalTextStyle
@@ -287,7 +286,6 @@ internal fun V2JourneyScreen(
                                 stacked = largeText || narrow,
                             )
                         }
-                        HorizontalDivider(Modifier.width(64.dp), color = ExpeditionGold)
                         JourneyLegCaption(travel)
                         Text("Спутники: ${V2CompanionRoster.label(bookKm)}", color = ExpeditionMuted,
                             textAlign = TextAlign.Center,
@@ -603,21 +601,18 @@ private fun JourneyLegCaption(travel: V2CurrentTransport.Status) {
     val spoken = if (travel.completed) "Маршрут завершён · ${travel.transport}: $route"
         else "Текущий транспорт: ${travel.transport} · $route · глава ${travel.chapter}"
     val chapter = if (travel.completed) "Маршрут завершён" else "Глава\u00A0${travel.chapter}"
-    Column(
-        Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(spoken) },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            "$chapter ·\u00A0${travel.transport}",
-            color = ExpeditionGold, textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading),
-        )
-        Text(
-            "${travel.from} →\u00A0${travel.to}",
-            fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading),
-        )
+    // Give long compound city names a break point before Android
+    // resorts to splitting a syllable next to the route arrow.
+    val visibleRoute = if (LocalDensity.current.fontScale >= 1.5f) {
+        route.replace("-", "-\u200B")
+    } else {
+        "${travel.from} →\u00A0${travel.to}"
     }
+    JourneyTicket(
+        heading = "$chapter ·\u00A0${travel.transport}",
+        route = visibleRoute,
+        modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
+    )
 }
 
 @Composable

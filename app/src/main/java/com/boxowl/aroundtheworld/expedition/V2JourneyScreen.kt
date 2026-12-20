@@ -516,11 +516,20 @@ internal fun V2StartDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Новая экспедиция v2") },
+        containerColor = ExpeditionSurface,
+        title = {
+            Text("Новая экспедиция v2", fontFamily = FontFamily.Serif, color = ExpeditionGold)
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 JourneyMode.entries.forEach { item ->
-                    Row(Modifier.fillMaxWidth().selectable(selected = mode == item, onClick = { mode = item }, role = Role.RadioButton)) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .selectable(selected = mode == item, onClick = { mode = item }, role = Role.RadioButton)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         RadioButton(selected = mode == item, onClick = null)
                         Text(if (item == JourneyMode.WAGER) "Пари на 80 дней" else "Свободное путешествие")
                     }
@@ -529,7 +538,10 @@ internal fun V2StartDialog(
                     value = strideCentimeters,
                     onValueChange = { strideCentimeters = it },
                     label = { Text("Длина шага, см") },
-                    supportingText = { Text("75 см — игровое предположение; можно изменить до старта.") },
+                    supportingText = {
+                        Text(if (strideMillimeters == null) "Введите длину больше нуля с точностью до миллиметра, например 75,5 см."
+                            else "75 см — начальная оценка. Её можно изменить до старта.")
+                    },
                     isError = strideMillimeters == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -548,7 +560,7 @@ internal fun V2StartDialog(
                     onClick = { strideMillimeters?.let { onConfirm(mode, it) } },
                     enabled = strideMillimeters != null,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Подтвердить старт") }
+                ) { Text("Подтвердить старт", textAlign = TextAlign.Center) }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Отмена") }
             }
         },

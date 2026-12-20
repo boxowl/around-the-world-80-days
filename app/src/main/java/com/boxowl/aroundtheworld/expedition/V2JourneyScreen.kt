@@ -24,6 +24,7 @@ import com.boxowl.aroundtheworld.ExpeditionBackground
 import com.boxowl.aroundtheworld.ExpeditionGold
 import com.boxowl.aroundtheworld.ExpeditionMuted
 import com.boxowl.aroundtheworld.ExpeditionSurface
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -145,6 +146,16 @@ internal fun V2JourneyScreen(
     )
     val format = remember(zone) { DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(zone) }
     var page by rememberSaveable { mutableStateOf("path") }
+    var mapSource by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    fun openStopOnMap(id: String) {
+        mapSource = page
+        selectStop(id)
+        page = "map"
+    }
+    BackHandler(enabled = page == "map" && mapSource != null && !showStopPicker) {
+        mapSource?.let { page = it }
+        mapSource = null
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract(),
     ) { onRefresh() }
@@ -171,9 +182,8 @@ internal fun V2JourneyScreen(
                     val weekTarget = remember { BringIntoViewRequester() }
                     val pathScope = rememberCoroutineScope()
                     V2PathHeader(confirmedBookMeters, realKm, calendar.dayNumber, todaySteps) {
-                        selectStop(it)
                         browseBookMeters = null
-                        page = "map"
+                        openStopOnMap(it)
                     }
                     Column(
                         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
@@ -371,8 +381,7 @@ internal fun V2JourneyScreen(
                 }
                 "passport" -> passportState.SaveableStateProvider(row.id) {
                     V2PassportPage(snapshot.passport, format) { stamp ->
-                        selectStop(V2MapNarrative.occurrenceIdFor(stamp))
-                        page = "map"
+                        openStopOnMap(V2MapNarrative.occurrenceIdFor(stamp))
                     }
                 }
                 else -> {
@@ -430,7 +439,10 @@ internal fun V2JourneyScreen(
                             Modifier.semantics { contentDescription = label }
                         } else Modifier,
                         selected = page == id,
-                        onClick = { page = id },
+                        onClick = {
+                            mapSource = null
+                            page = id
+                        },
                         icon = {
                             Icon(when (id) {
                                 "path" -> JourneyIcons.Path

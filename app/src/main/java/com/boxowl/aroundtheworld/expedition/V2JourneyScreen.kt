@@ -173,18 +173,29 @@ internal fun V2JourneyScreen(
                                 Text("Шаги за неделю ↓", color = ExpeditionGold, textAlign = TextAlign.Center)
                             }
                         }
-                        if (todaySteps == null && !current.syncing && sync == V2SyncResult.PermissionRequired) {
+                        val hasReadings = snapshot.ledger.confirmedMetersByDay.isNotEmpty()
+                        val needsAccess = !current.syncing && sync == V2SyncResult.PermissionRequired
+                        if (!hasReadings) {
+                            Text(
+                                if (needsAccess) "Чтобы рассчитать расстояние, разрешите чтение шагов в Health Connect."
+                                else "Расстояние появится после первого дневного итога шагов.",
+                                color = ExpeditionMuted, textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        if (todaySteps == null && needsAccess) {
                             OutlinedButton(onClick = { page = "settings" }) {
                                 Text("Доступ к шагам", textAlign = TextAlign.Center)
                             }
                         }
-                        val hasReadings = snapshot.ledger.confirmedMetersByDay.isNotEmpty()
-                        JourneyDistances(
-                            todayKm = snapshot.ledger.confirmedMetersByDay[today]?.let { it / 1000.0 },
-                            totalKm = realKm.takeIf { hasReadings },
-                            bookKm = bookKm.takeIf { hasReadings },
-                            stacked = largeText || narrow,
-                        )
+                        if (hasReadings) {
+                            JourneyDistances(
+                                todayKm = snapshot.ledger.confirmedMetersByDay[today]?.let { it / 1000.0 },
+                                totalKm = realKm,
+                                bookKm = bookKm,
+                                stacked = largeText || narrow,
+                            )
+                        }
                         HorizontalDivider(Modifier.width(64.dp), color = ExpeditionGold)
                         JourneyLegCaption(travel)
                         Text("Спутники: ${V2CompanionRoster.label(bookKm)}", color = ExpeditionMuted,
@@ -196,7 +207,7 @@ internal fun V2JourneyScreen(
                             WagerCalendarStatus(calendar, format)
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                        SyncStatus(sync, current.syncing)
+                        if (hasReadings || !needsAccess) SyncStatus(sync, current.syncing)
                         OutlinedButton(onClick = onRefresh, enabled = !current.syncing) { Text("Сверить шаги") }
                         if (today >= startDate) {
                             Column(
@@ -427,7 +438,7 @@ private fun JourneyLegCaption(travel: V2CurrentTransport.Status) {
 }
 
 @Composable
-private fun JourneyDistances(todayKm: Double?, totalKm: Double?, bookKm: Double?, stacked: Boolean) {
+private fun JourneyDistances(todayKm: Double?, totalKm: Double, bookKm: Double, stacked: Boolean) {
     val pair: @Composable (Modifier) -> Unit = { modifier ->
         RealDistance("Пройдено сегодня", todayKm, modifier)
         RealDistance("Пройдено всего", totalKm, modifier)
@@ -440,12 +451,11 @@ private fun JourneyDistances(todayKm: Double?, totalKm: Double?, bookKm: Double?
             pair(Modifier.weight(1f))
         }
     }
-    val bookValue = bookKm?.let(::preciseBookKm)
+    val bookValue = preciseBookKm(bookKm)
     Text(
-        bookValue?.let { "По маршруту: $it\u00A0книжных\u00A0км" } ?: "По маршруту: нет данных",
+        "По маршруту: $bookValue\u00A0книжных\u00A0км",
         modifier = Modifier.clearAndSetSemantics {
-            val spoken = bookValue?.let { "$it км" } ?: "нет данных"
-            text = AnnotatedString("По маршруту. Книжный прогресс: $spoken")
+            text = AnnotatedString("По маршруту. Книжный прогресс: $bookValue км")
         },
         color = ExpeditionMuted, textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),

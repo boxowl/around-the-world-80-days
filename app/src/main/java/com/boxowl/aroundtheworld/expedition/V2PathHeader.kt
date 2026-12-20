@@ -87,6 +87,7 @@ internal fun V2PathHeader(
                 description = sceneDescriptionAt(position),
                 time = LocalTime.NOON,
                 browseEnabled = position > JourneyBrowse.BROWSE_EPSILON,
+                showPassepartout = true,
                 darknessAtPosition = { viewed ->
                     DistanceLighting.darknessAtRealKm(viewedRealKm(viewed, position, realKm)).toFloat()
                 },

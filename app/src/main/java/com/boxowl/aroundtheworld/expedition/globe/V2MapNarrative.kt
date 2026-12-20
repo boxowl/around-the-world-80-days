@@ -6,7 +6,7 @@ import com.boxowl.aroundtheworld.expedition.passport.StampId
 /** First chapter-finish notes of v2. Visibility follows persisted stamps of this expedition. */
 object V2MapNarrative {
     data class Note(val stamp: StampId, val occurrenceId: String, val text: String)
-    data class CardNote(val text: String, val opened: Boolean)
+    data class CardNote(val text: String, val opened: Boolean, val stamp: StampId)
 
     val notes: List<Note> = listOf(
         Note(StampId.LONDON_START, "london#1", "Паспорт открыт. У вокзала начинается дорога вокруг света."),
@@ -24,6 +24,6 @@ object V2MapNarrative {
 
     fun forCard(card: GlobeStopCard, passport: PassportSnapshot): CardNote? =
         notes.firstOrNull { it.occurrenceId == card.occurrenceId }?.let { note ->
-            CardNote(note.text, passport.granted.containsKey(note.stamp))
+            CardNote(note.text, passport.granted.containsKey(note.stamp), note.stamp)
         }
 }

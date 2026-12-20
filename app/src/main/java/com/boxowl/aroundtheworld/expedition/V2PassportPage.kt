@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.boxowl.aroundtheworld.ExpeditionGold
 import com.boxowl.aroundtheworld.ExpeditionMuted
@@ -155,11 +156,34 @@ private fun Modifier.paper(top: Boolean) = clip(RoundedCornerShape(8.dp)).drawWi
 }
 
 @Composable
-private fun CitySeal(stamp: StampId, granted: Boolean, onOpen: () -> Unit) {
+internal fun ChapterLeaf(stamp: StampId, date: String?, body: String) {
+    Column(
+        Modifier.fillMaxWidth().paper(top = true).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CitySeal(stamp, granted = true, diameter = 52.dp)
+            Text("Запись главы", Modifier.weight(1f).semantics { heading() },
+                fontFamily = FontFamily.Serif, color = stampInk, style = MaterialTheme.typography.titleLarge)
+        }
+        Text(body, fontFamily = FontFamily.Serif, color = paperInk, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            date?.let { "Штамп получен · $it" } ?: "Штамп получен · дата неизвестна",
+            color = stampInk, style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun CitySeal(stamp: StampId, granted: Boolean, diameter: Dp = 80.dp, onOpen: (() -> Unit)? = null) {
     val mark = remember(stamp) { PathParser().parsePathString(stamp.drawing()).toPath() }
     val ink = if (granted) stampInk else paperInk.copy(alpha = 0.62f)
     // The adjacent named button exposes the same action to accessibility services.
-    Canvas(Modifier.size(80.dp).clearAndSetSemantics {}.clickable(onClick = onOpen)) {
+    val action = if (onOpen == null) Modifier else Modifier.clearAndSetSemantics {}.clickable(onClick = onOpen)
+    Canvas(Modifier.size(diameter).then(action)) {
         scale(size.minDimension / 100f, pivot = Offset.Zero) {
             val center = Offset(50f, 50f)
             drawCircle(ink, 47f, center, style = Stroke(if (granted) 3f else 1.5f))

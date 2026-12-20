@@ -330,16 +330,27 @@ internal fun V2JourneyScreen(
                         Text("Глава ${detail.chapter} · ${detail.arrival}")
                         Text("Порог: ≈${preciseBookKm(detail.thresholdBookKm)} книжных км",
                             color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium)
-                        Text(if (detail.reached) "Достигнута" else "Впереди",
-                            color = if (detail.reached) ExpeditionGold else ExpeditionMuted)
+                        Text(
+                            when {
+                                detail.reached -> "Достигнута"
+                                note?.opened == true -> "Впереди по текущим шагам. Запись сохранена."
+                                else -> "Впереди"
+                            },
+                            color = if (detail.reached) ExpeditionGold else ExpeditionMuted,
+                        )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                        Text("Запись главы", fontFamily = FontFamily.Serif,
-                            style = MaterialTheme.typography.titleMedium)
-                        Text(when {
-                            note == null -> "Для этой остановки записи главы пока нет."
-                            note.opened -> note.text
-                            else -> "Запись пока закрыта."
-                        })
+                        if (note?.opened == true) {
+                            ChapterLeaf(
+                                stamp = note.stamp,
+                                date = snapshot.passport.granted[note.stamp]?.let(format::format),
+                                body = note.text,
+                            )
+                        } else {
+                            Text("Запись главы", fontFamily = FontFamily.Serif,
+                                style = MaterialTheme.typography.titleMedium)
+                            Text(if (note == null) "Для этой остановки записи главы пока нет."
+                                else "Запись пока закрыта.")
+                        }
                         TextButton(
                             onClick = { mapScope.launch { pageScroll.animateScrollTo(0) } },
                             modifier = Modifier.fillMaxWidth(),

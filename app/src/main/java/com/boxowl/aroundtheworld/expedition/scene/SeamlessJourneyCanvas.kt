@@ -478,7 +478,7 @@ internal fun SeamlessJourneyCanvas(
             } else {
                 celestial(palette, Offset(0.72f, 0.26f), moon = darkness > 0.5f)
             }
-            drawWorldSegments(layout, cameraX, viewWidth, palette)
+            drawWorldSegments(layout, cameraX, viewWidth, palette, pairedTravellers = showPassepartout)
             val heroX = JourneyCamera.screenFraction(heroWorldX, SceneLayer.NEAR, cameraX, viewWidth) * size.width
             val ground = TerrainProfile.groundYAt(layout, heroWorldX) * size.height
             // A pool of lamplight keeps the silhouette legible against dark scenery.

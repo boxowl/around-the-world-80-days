@@ -1,6 +1,20 @@
 package com.boxowl.aroundtheworld.expedition.globe
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -156,4 +170,53 @@ private fun transportColor(mode: Transport): Color = when (mode) {
     Transport.WATERWAY -> Color(0xFF3AA6B9)
     Transport.ELEPHANT -> Color(0xFF8B5A2B)
     Transport.SLEDGE -> Color(0xFF7D5BA6)
+}
+
+
+@Composable
+internal fun GlobeLegend(browsingPast: Boolean) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    TextButton(
+        onClick = { expanded = !expanded },
+        modifier = Modifier.fillMaxWidth().semantics {
+            stateDescription = if (expanded) "Развёрнуто" else "Свёрнуто"
+        },
+    ) {
+        Text(if (expanded) "Скрыть обозначения" else "Обозначения на карте")
+    }
+    if (!expanded) return
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LegendLine(if (browsingPast) "Позиция в прошлом" else "Текущая позиция") {
+            drawCircle(ExpeditionText, 7.dp.toPx())
+            drawCircle(hero, 5.dp.toPx())
+        }
+        LegendLine("Остановки до выбранной позиции") { drawCircle(ExpeditionGold, 4.dp.toPx()) }
+        LegendLine("Остановки впереди") { drawCircle(ExpeditionText, 4.dp.toPx()) }
+        LegendLine("Пунктир — путь впереди") {
+            drawLine(ExpeditionText, Offset(0f, center.y), Offset(size.width, center.y),
+                strokeWidth = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())))
+        }
+        Text("Сплошная линия до выбранной позиции", color = ExpeditionGold,
+            style = MaterialTheme.typography.titleSmall)
+        val columns = if (LocalDensity.current.fontScale >= 1.3f) 1 else 2
+        Transport.entries.chunked(columns).forEach { modes ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                modes.forEach { mode ->
+                    LegendLine(V2CurrentTransport.transportName(mode), Modifier.weight(1f)) {
+                        drawLine(transportColor(mode), Offset(0f, center.y), Offset(size.width, center.y),
+                            strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendLine(label: String, modifier: Modifier = Modifier, symbol: DrawScope.() -> Unit) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Canvas(Modifier.size(28.dp, 18.dp), onDraw = symbol)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
 }

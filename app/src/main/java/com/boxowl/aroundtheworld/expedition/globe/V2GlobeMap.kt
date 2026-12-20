@@ -45,6 +45,7 @@ import com.boxowl.aroundtheworld.expedition.route.Transport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.random.Random
 
 private val deepSea = Color(0xFF0A2033)
 private val sea = Color(0xFF285267)
@@ -52,6 +53,45 @@ private val land = Color(0xFF98784F)
 private val coast = Color(0xFFEAC98D)
 private val ink = Color(0xFF081523)
 private val hero = Color(0xFFE65439)
+
+// Normalized points stay fixed while the globe turns underneath the viewer.
+private val skyPoints = Random(1880).let { random ->
+    List(144) { Offset(random.nextFloat(), random.nextFloat()) }
+}
+
+private fun DrawScope.navigationSky(origin: Offset, radius: Float) {
+    if (radius <= 0f) return
+    val rim = radius * 1.12f
+    // Bound the halo to the map so it cannot tint adjacent labels.
+    drawRect(
+        Brush.radialGradient(
+            0.80f to sea.copy(alpha = 0.46f), 1f to sea.copy(alpha = 0f),
+            center = origin, radius = size.minDimension / 2f,
+        ),
+    )
+    val margin = rim + 6.dp.toPx()
+    skyPoints.forEachIndexed { index, point ->
+        val at = Offset(point.x * size.width, point.y * size.height)
+        if ((at - origin).getDistanceSquared() > margin * margin) {
+            val bright = index % 5 == 0
+            drawCircle(if (bright) coast else ExpeditionText,
+                radius = (if (bright) 0.95.dp else 0.65.dp).toPx(), center = at,
+                alpha = if (bright) 0.78f else 0.42f)
+        }
+    }
+    fun glint(dx: Float, dy: Float) {
+        val at = origin + Offset(dx * rim, dy * rim)
+        val ray = 5.dp.toPx()
+        val vertical = Offset(0f, ray)
+        val horizontal = Offset(ray * 0.72f, 0f)
+        drawCircle(coast, ray * 1.55f, at, alpha = 0.08f)
+        drawLine(coast, at - vertical, at + vertical, 1.dp.toPx(), StrokeCap.Round)
+        drawLine(coast, at - horizontal, at + horizontal, 1.dp.toPx(), StrokeCap.Round)
+        drawCircle(ExpeditionText, 1.4.dp.toPx(), at)
+    }
+    glint(-0.88f, -0.75f)
+    glint(0.82f, 0.84f)
+}
 
 private sealed interface CoastState {
     data object Loading : CoastState
@@ -107,6 +147,7 @@ fun V2GlobeMap(displayBookMeters: Long, browsingPast: Boolean, onSelectStop: (St
                 }) {
                     val c = layout.center
                     val r = layout.radius
+                    navigationSky(c, r)
                     // The brass scale sits outside the projected globe. All route
                     // and touch geometry stays in the original coordinate space.
                     drawCircle(ExpeditionGold.copy(alpha = 0.6f), r * 1.12f, c,

@@ -108,6 +108,45 @@ internal object JourneyIcons {
         lineTo(6.5f, 17.5f)
     }
 
+    val Compass: ImageVector = lineIcon("JourneyCompass") {
+        circle(12f, 12f, 9f)
+        moveTo(16.5f, 7.5f)
+        lineTo(13.5f, 13.5f)
+        lineTo(7.5f, 16.5f)
+        lineTo(10.5f, 10.5f)
+        close()
+    }
+
+    val Bell: ImageVector = lineIcon("JourneyBell") {
+        moveTo(12f, 2.5f)
+        lineTo(12f, 4.5f)
+        moveTo(4f, 17f)
+        curveTo(8f, 14f, 3f, 4.5f, 12f, 4.5f)
+        curveTo(21f, 4.5f, 16f, 14f, 20f, 17f)
+        close()
+        moveTo(10f, 20f)
+        curveTo(11f, 22f, 13f, 22f, 14f, 20f)
+    }
+
+    val Pennant: ImageVector = lineIcon("JourneyPennant") {
+        moveTo(5f, 21f)
+        lineTo(5f, 3f)
+        lineTo(20f, 8f)
+        lineTo(5f, 13f)
+        moveTo(3f, 21f)
+        lineTo(9f, 21f)
+    }
+
+    val Phone: ImageVector = lineIcon("JourneyPhone") {
+        moveTo(6f, 3f)
+        lineTo(18f, 3f)
+        lineTo(18f, 21f)
+        lineTo(6f, 21f)
+        close()
+        moveTo(10f, 18f)
+        lineTo(14f, 18f)
+    }
+
     private fun lineIcon(name: String, pathBuilder: PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(
             name = name,

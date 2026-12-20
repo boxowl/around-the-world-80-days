@@ -928,6 +928,36 @@ private fun Ctx.seg6Turin(layer: SceneLayer) {
     }
 }
 
+// Keep the quay and the crane feet on the same parallax plane.
+private fun Ctx.brindisiQuay(port: Float, quayY: Float) {
+    val left = sx(port, SceneLayer.FAR)
+    val beacon = sx(port + 1.18f, SceneLayer.FAR)
+    val waterY = 0.672f * h
+    val quay = Path().apply {
+        moveTo(left - 0.07f * h, waterY)
+        lineTo(left, quayY)
+        lineTo(beacon + 0.016f * h, quayY)
+        lineTo(beacon + 0.056f * h, waterY)
+        close()
+    }
+    d.drawPath(quay, p.far)
+    repeat(3) { index ->
+        val x = left + index * 0.041f * h
+        val eave = quayY - (if (index == 1) 0.046f else 0.032f) * h
+        val shed = Path().apply {
+            moveTo(x, quayY)
+            lineTo(x, eave)
+            lineTo(x + 0.02f * h, eave - 0.014f * h)
+            lineTo(x + 0.04f * h, eave)
+            lineTo(x + 0.04f * h, quayY)
+            close()
+        }
+        d.drawPath(shed, p.far)
+        d.glow(x + 0.02f * h, quayY - 0.018f * h, 0.004f * h, p, 0.8f)
+    }
+    d.lighthouse(beacon, quayY, 0.085f * h, p.far, p, 1f)
+}
+
 private fun Ctx.seg7Brindisi(layer: SceneLayer) {
     val a7 = anchor(7)
     val a8 = anchor(8)
@@ -940,12 +970,20 @@ private fun Ctx.seg7Brindisi(layer: SceneLayer) {
             // (same top edge and colour, so the joint is invisible).
             seaW(layer, a7 + 0.2f, a8, 0.52f, 0.78f, lerp(p.skyBottom, far, 0.5f),
                 taperStart = 0.3f, taperEnd = 0f)
-            d.crane(sx(a7 + 0.55f, layer), 0.52f * h, 0.08f * h, far)
-            d.crane(sx(a7 + 0.8f, layer), 0.52f * h, 0.06f * h, far)
+            val quayY = (if (pairedTravellers) 0.61f else 0.52f) * h
+            if (pairedTravellers) brindisiQuay(a7, quayY)
+            d.crane(sx(a7 + 0.55f, layer), quayY, 0.08f * h, far)
+            d.crane(sx(a7 + 0.8f, layer), quayY, 0.06f * h, far)
         }
         SceneLayer.MID -> {
             d.drawRect(mid, topLeft = Offset(sx(a7 + 0.05f, layer), 0.61f * h),
                 size = Size(0.37f * h * layer.parallax, 0.05f * h))
+            if (pairedTravellers) {
+                repeat(4) { index ->
+                    val x = sx(a7 + 0.07f + 0.11f * index, layer)
+                    d.drawLine(mid, Offset(x, 0.65f * h), Offset(x, 0.78f * h), strokeWidth = h * 0.012f)
+                }
+            }
             pierLightsW(layer, a7 + 0.07f, a7 + 0.4f, 0.6f)
             d.mast(sx(a7 + 0.55f, layer), 0.66f * h, 0.16f * h, mid)
             d.mast(sx(a7 + 0.7f, layer), 0.66f * h, 0.19f * h, mid)
@@ -959,8 +997,9 @@ private fun Ctx.seg7Brindisi(layer: SceneLayer) {
             // the gangway piles — the ramp is a pier structure, not filled earth.
             waterFrontW(rampStart - 0.15f, a8 + 0.02f, 0.70f, lerp(p.skyBottom, near, 0.45f))
             // Stone quay, flat to the gangway foot.
-            groundStrip(a7 - 0.1f, rampStart - 0.08f, lerp(near, mid, 0.12f))
-            edgeLine(a7 - 0.1f, rampStart - 0.08f, lerp(near, p.light, 0.3f),
+            val quayEnd = if (pairedTravellers) rampStart else rampStart - 0.08f
+            groundStrip(a7 - 0.1f, quayEnd, lerp(near, mid, 0.12f))
+            edgeLine(a7 - 0.1f, quayEnd, lerp(near, p.light, 0.3f),
                 0.3f * p.lightAlpha.coerceAtLeast(0.2f))
             // The gangway itself: planks on piles, meeting the deck at a8.
             gangwayW(rampStart, a8, near)

@@ -213,15 +213,36 @@ private fun Ctx.roofsW(
     }
 }
 
+// Sample the same quadratic Bézier as the hill outline. The control point
+// sits above the crest, so using it as a tree base leaves gaps in the sky.
+private fun Path.crestTrees(start: Offset, control: Offset, end: Offset, amp: Float, hill: Int) {
+    val count = 3 + (hash(32, hill, 4.7) * 3f).toInt()
+    repeat(count) { i ->
+        val t = 0.22f + 0.56f * (i + hash(hill, i, 3.1)) / count
+        val u = 1f - t
+        val foot = start * (u * u) + control * (2f * u * t) + end * (t * t)
+        val height = amp * (0.09f + 0.14f * hash(hill, i, 7.7))
+        val base = foot.y + height * 0.22f
+        moveTo(foot.x - height * 0.36f, base)
+        lineTo(foot.x, foot.y - height)
+        lineTo(foot.x + height * 0.36f, base)
+        close()
+    }
+}
+
 /**
  * Rolling ridge spanning a world interval (P08): a main crest line of varying
  * peaks, a lower foothill spur in front of it, and small conifer teeth along
  * the crests — instead of the plain repeated humps of P07. Ends at the baseline.
  */
-private fun Ctx.humpsW(layer: SceneLayer, x0: Float, x1: Float, gyFrac: Float, ampFrac: Float, seed: Double, color: Color) {
+private fun Ctx.humpsW(
+    layer: SceneLayer, x0: Float, x1: Float, gyFrac: Float, ampFrac: Float,
+    seed: Double, color: Color, conifers: Boolean = true,
+) {
     val gyPx = gyFrac * h
     val amp = ampFrac * h
     val peaks = mutableListOf<Offset>()
+    val teeth = Path()
     val path = Path()
     var wx = x0
     var k = 0
@@ -230,8 +251,15 @@ private fun Ctx.humpsW(layer: SceneLayer, x0: Float, x1: Float, gyFrac: Float, a
         val segW = 0.4f * (0.7f + 0.6f * frac(sin(seed + k * 5.7) * 43.1))
         val peakY = gyPx - amp * (0.5f + 0.5f * frac(sin(seed + k * 9.3) * 71.7))
         val peakX = sx(wx + segW * (0.35f + 0.3f * frac(sin(seed + k * 3.9) * 19.3)), layer)
-        path.quadraticTo(peakX, peakY - amp * 0.35f, sx(wx + segW, layer), gyPx)
-        peaks += Offset(peakX, peakY)
+        val control = Offset(peakX, peakY - amp * 0.35f)
+        val end = Offset(sx(wx + segW, layer), gyPx)
+        path.quadraticTo(control.x, control.y, end.x, end.y)
+        if (!pairedTravellers) {
+            peaks += Offset(peakX, peakY)
+        } else if (conifers) {
+            val start = Offset(sx(wx, layer), if (k == 0) gyPx + 2f else gyPx)
+            teeth.crestTrees(start, control, end, amp, k)
+        }
         wx += segW
         k++
     }
@@ -255,8 +283,8 @@ private fun Ctx.humpsW(layer: SceneLayer, x0: Float, x1: Float, gyFrac: Float, a
     spur.lineTo(sx(x0, layer), h)
     spur.close()
     d.drawPath(spur, color)
-    // Conifer teeth along the main crest: tiny seeded triangles.
-    val teeth = Path()
+    if (!conifers) return
+    // Original v1 conifers.
     peaks.forEachIndexed { pi, peak ->
         val n = 2 + (frac(sin(seed + pi * 13.7) * 91.3) * 2.9).toInt()
         for (ti in 0 until n) {
@@ -1152,13 +1180,13 @@ private fun Ctx.seg9Suez(layer: SceneLayer) {
     val near = p.near
     when (layer) {
         SceneLayer.FAR -> {
-            humpsW(layer, a9 - 0.35f, end + 3.2f, 0.66f, 0.10f, 6.9, far)
+            humpsW(layer, a9 - 0.35f, end + 3.2f, 0.66f, 0.10f, 6.9, far, conifers = !pairedTravellers)
             d.dome(sx(a9 + 0.35f, layer), 0.64f * h, 0.1f * h, far)
             d.minaret(sx(a9 + 0.5f, layer), 0.64f * h, 0.2f * h, far)
             d.minaret(sx(a9 + 0.75f, layer), 0.64f * h, 0.24f * h, far)
         }
         SceneLayer.MID -> {
-            humpsW(layer, a9 - 0.2f, end + 1.5f, 0.672f, 0.06f, 9.4, mid)
+            humpsW(layer, a9 - 0.2f, end + 1.5f, 0.672f, 0.06f, 9.4, mid, conifers = !pairedTravellers)
             d.palm(sx(a9 + 0.15f, layer), 0.672f * h, 0.22f * h, mid, seed = a9 + 0.15f)
             d.palm(sx(a9 + 0.4f, layer), 0.672f * h, 0.17f * h, mid, seed = a9 + 0.4f)
             d.palm(sx(a9 + 0.85f, layer), 0.672f * h, 0.19f * h, mid, seed = a9 + 0.85f)

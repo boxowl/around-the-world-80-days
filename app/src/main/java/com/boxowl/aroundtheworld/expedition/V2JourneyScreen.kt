@@ -32,7 +32,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -141,25 +145,34 @@ internal fun V2JourneyScreen(
     val largeText = LocalDensity.current.fontScale >= 1.5f
     val narrow = LocalConfiguration.current.screenWidthDp < 360
 
+    val pageScroll = key(page) { rememberScrollState() }
     Column(Modifier.fillMaxSize().background(ExpeditionBackground)) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(key(page) { rememberScrollState() })
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(pageScroll)
                 .padding(if (page == "path") 0.dp else 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (page == "path") 0.dp else 12.dp),
         ) {
             when (page) {
                 "path" -> {
                     val travel = V2CurrentTransport.at(bookKm)
+                    val startDate = Instant.parse(row.startedAt).atZone(zone).toLocalDate()
+                    val weekTarget = remember { BringIntoViewRequester() }
+                    val pathScope = rememberCoroutineScope()
                     V2PathHeader(confirmedBookMeters, realKm, calendar.dayNumber, todaySteps) {
                         selectedStopId = it
                         browseBookMeters = null
                         page = "map"
                     }
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (largeText) 10.dp else 5.dp),
                     ) {
+                        if (today >= startDate) {
+                            TextButton(onClick = { pathScope.launch { weekTarget.bringIntoView() } }) {
+                                Text("Шаги за неделю ↓", color = ExpeditionGold, textAlign = TextAlign.Center)
+                            }
+                        }
                         if (todaySteps == null && !current.syncing && sync == V2SyncResult.PermissionRequired) {
                             OutlinedButton(onClick = { page = "settings" }) {
                                 Text("Доступ к шагам", textAlign = TextAlign.Center)
@@ -185,9 +198,17 @@ internal fun V2JourneyScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         SyncStatus(sync, current.syncing)
                         OutlinedButton(onClick = onRefresh, enabled = !current.syncing) { Text("Сверить шаги") }
-                        WeeklySteps(
-                            row.id, Instant.parse(row.startedAt).atZone(zone).toLocalDate(), today, snapshot.stepsByDay,
-                        )
+                        if (today >= startDate) {
+                            Column(
+                                Modifier.fillMaxWidth().bringIntoViewRequester(weekTarget),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                WeeklySteps(row.id, startDate, today, snapshot.stepsByDay)
+                                TextButton(onClick = { pathScope.launch { pageScroll.animateScrollTo(0) } }) {
+                                    Text("К шагам за сегодня ↑", color = ExpeditionGold, textAlign = TextAlign.Center)
+                                }
+                            }
+                        }
                         Text("Весь маршрут ≈${String.format(Locale.US, "%.0f", RouteMeasure.totalKm())} книжных км. " +
                             "Реальное расстояние оценивается по длине шага, сохранённой при старте экспедиции, без GPS.",
                             color = ExpeditionMuted, style = MaterialTheme.typography.bodySmall)

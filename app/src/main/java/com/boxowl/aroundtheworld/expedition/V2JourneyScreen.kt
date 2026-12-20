@@ -8,6 +8,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -301,28 +302,47 @@ internal fun V2JourneyScreen(
                     page = "map"
                 }
                 else -> {
-                    Text("Настройки экспедиции", style = MaterialTheme.typography.headlineMedium)
-                    SyncStatus(sync, current.syncing)
-                    if (sync == V2SyncResult.PermissionRequired) {
-                        Button(onClick = { permissionLauncher.launch(HealthConnectStepsGateway.PERMISSIONS) }) {
-                            Text("Разрешить чтение шагов", textAlign = TextAlign.Center)
+                    Text("Настройки экспедиции", Modifier.fillMaxWidth().semantics { heading() },
+                        style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif,
+                        textAlign = TextAlign.Center)
+                    SettingsSection("Шаги из Health Connect") {
+                        SyncStatus(sync, current.syncing)
+                        row.lastReadAt?.let {
+                            Text("Последняя успешная сверка: ${format.format(Instant.parse(it))}",
+                                style = MaterialTheme.typography.bodyMedium, color = ExpeditionMuted)
+                        }
+                        if (sync == V2SyncResult.PermissionRequired) {
+                            Button(
+                                onClick = { permissionLauncher.launch(HealthConnectStepsGateway.PERMISSIONS) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("Разрешить чтение шагов", textAlign = TextAlign.Center) }
+                        }
+                        OutlinedButton(onClick = onRefresh, enabled = !current.syncing,
+                            modifier = Modifier.fillMaxWidth()) { Text("Сверить шаги") }
+                        Text("Повторная сверка может исправить итоги прошлых дней.",
+                            color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium)
+                        StepSourceDetails()
+                    }
+                    SettingsSection(if (row.mode == JourneyMode.WAGER.name) "Пари на 80 календарных дней"
+                        else "Свободное путешествие") {
+                        Text("Старт: ${format.format(Instant.parse(row.startedAt))} · пояс ${row.zone}")
+                        WagerCalendarStatus(calendar, format)
+                        Text("Длина шага: ${String.format(Locale.US, "%.1f", row.strideMillimeters / 10.0)} см (зафиксирована)")
+                    }
+                    SettingsSection("Напоминания") {
+                        ReminderSettingsControl()
+                    }
+                    SettingsSection("Новая экспедиция") {
+                        Text("Прежние экспедиции и данные первой версии сохранятся. Экран истории пока недоступен.")
+                        OutlinedButton(onClick = onRestart, modifier = Modifier.fillMaxWidth()) {
+                            Text("Начать новую экспедицию", textAlign = TextAlign.Center)
                         }
                     }
-                    OutlinedButton(onClick = onRefresh, enabled = !current.syncing) { Text("Сверить шаги") }
-                    Text(if (row.mode == JourneyMode.WAGER.name) "Пари на 80 календарных дней" else "Свободное путешествие")
-                    Text("Старт: ${format.format(Instant.parse(row.startedAt))} · пояс ${row.zone}")
-                    WagerCalendarStatus(calendar, format)
-                    Text("Длина шага: ${String.format(Locale.US, "%.1f", row.strideMillimeters / 10.0)} см (зафиксирована)")
-                    Text("Источник шагов: общий итог Steps в Health Connect. Состав записей и приоритет устройств определяет Health Connect.")
-                    Text("Браслет учитывается, только если его приложение записывает шаги в Health Connect; прямого подключения к браслету нет.")
-                    Text("Расчётное реальное расстояние: дневные шаги × сохранённая длина шага, с округлением вниз до целого метра за день. Книжный путь = сумма расчётных метров × 20. GPS и Distance не используются.")
-                    Text("Повторная сверка может исправить итоги прошлых дней.")
-                    row.lastReadAt?.let { Text("Последняя успешная сверка: ${format.format(Instant.parse(it))}") }
-                    ReminderSettingsControl()
-                    Text("Прогресс, штампы и дневник хранятся только на этом телефоне. Приложение пока не переносит их на новый телефон и не создаёт резервную копию. При удалении приложения или очистке его данных они будут утрачены; шаги в Health Connect не восстановят их автоматически.")
-                    OutlinedButton(onClick = onRestart) { Text("Начать новую экспедицию") }
-                    Text("Прежние экспедиции и v1-данные сохраняются. Экран истории появится позднее.")
-                    LocalDataResetControl()
+                    SettingsSection("Данные на телефоне") {
+                        Text("Прогресс, штампы и дневник хранятся только на этом телефоне. Перенос на другой телефон и резервное копирование пока недоступны.")
+                        Text("При удалении приложения или очистке данных вы потеряете все экспедиции. Шаги из Health Connect не восстановят их автоматически.")
+                        LocalDataResetControl()
+                    }
                 }
             }
         }
@@ -357,6 +377,32 @@ internal fun V2JourneyScreen(
                     )
                 }
         }
+    }
+}
+
+@Composable
+private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(ExpeditionSurface).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(title, Modifier.semantics { heading() }, color = ExpeditionGold,
+            style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif)
+        content()
+    }
+}
+
+@Composable
+private fun StepSourceDetails() {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (expanded) "Скрыть подробности" else "Как учитываются шаги и расстояние",
+            textAlign = TextAlign.Center)
+    }
+    if (expanded) {
+        Text("Приложение читает общий итог Steps. Состав записей и приоритет устройств определяет Health Connect.")
+        Text("Шаги с браслета учитываются, если его приложение записывает их в Health Connect. Прямого подключения к браслету нет.")
+        Text("Шаги за день умножаются на длину шага при старте. Результат округляется вниз до целого метра за каждый день. Каждый такой метр даёт 20 метров книжного пути. GPS и Distance не используются.")
     }
 }
 

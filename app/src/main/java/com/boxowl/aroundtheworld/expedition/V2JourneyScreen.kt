@@ -1,13 +1,10 @@
 package com.boxowl.aroundtheworld.expedition
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -19,6 +16,10 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import com.boxowl.aroundtheworld.ExpeditionBackground
 import com.boxowl.aroundtheworld.ExpeditionGold
 import com.boxowl.aroundtheworld.ExpeditionMuted
@@ -85,7 +86,6 @@ import com.boxowl.aroundtheworld.health.HealthConnectStepsGateway
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.Duration
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -166,13 +166,8 @@ internal fun V2JourneyScreen(
                             }
                         }
                         val route = "${travel.from} → ${travel.to}"
-                        Text(buildAnnotatedString {
-                            append("Расчётное реальное расстояние: ")
-                            withStyle(SpanStyle(color = ExpeditionGold)) { append("${km(realKm)} км") }
-                        }, textAlign = TextAlign.Center)
-                        Text("Книжный прогресс: ${preciseBookKm(bookKm)} км",
-                            color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center)
+                        JourneyDistance("Расчётное реальное расстояние", km(realKm), highlight = true)
+                        JourneyDistance("Книжный прогресс", preciseBookKm(bookKm), highlight = false)
                         HorizontalDivider(Modifier.width(64.dp), color = ExpeditionGold)
                         Text(
                             if (travel.completed) "Маршрут завершён · ${travel.transport}: $route"
@@ -387,6 +382,24 @@ internal fun V2JourneyScreen(
 }
 
 @Composable
+private fun JourneyDistance(label: String, value: String, highlight: Boolean) {
+    val style = if (highlight) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium
+    // Keep the unit beside its value while exposing ordinary spaces to accessibility services.
+    Text(
+        buildAnnotatedString {
+            append("$label: ")
+            withStyle(SpanStyle(color = if (highlight) ExpeditionGold else ExpeditionMuted)) {
+                append("$value\u00A0км")
+            }
+        },
+        modifier = Modifier.clearAndSetSemantics { text = AnnotatedString("$label: $value км") },
+        color = if (highlight) MaterialTheme.colorScheme.onBackground else ExpeditionMuted,
+        textAlign = TextAlign.Center,
+        style = style.copy(lineBreak = LineBreak.Heading),
+    )
+}
+
+@Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(ExpeditionSurface).padding(16.dp),
@@ -409,73 +422,6 @@ private fun StepSourceDetails() {
         Text("Приложение читает общий итог Steps. Состав записей и приоритет устройств определяет Health Connect.")
         Text("Шаги с браслета учитываются, если его приложение записывает их в Health Connect. Прямого подключения к браслету нет.")
         Text("Шаги за день умножаются на длину шага при старте. Результат округляется вниз до целого метра за каждый день. Каждый такой метр даёт 20 метров книжного пути. GPS и Distance не используются.")
-    }
-}
-
-@Composable
-private fun WeeklySteps(
-    expeditionId: Long,
-    startDate: LocalDate,
-    today: LocalDate,
-    stepsByDay: Map<LocalDate, Long>,
-) {
-    val week = try {
-        ActivityWeek.from(startDate, today, stepsByDay)
-    } catch (_: ArithmeticException) {
-        null
-    }
-    if (week == null) {
-        Text("Не удалось показать сумму шагов за неделю")
-        return
-    }
-    if (week.windowDays == 0) return
-    var expanded by rememberSaveable(expeditionId) { mutableStateOf(false) }
-    val date = remember { DateTimeFormatter.ofPattern("dd.MM") }
-    val range = if (week.windowDays == 1) date.format(today)
-        else "${date.format(week.firstDay)} – ${date.format(today)}"
-    Column(Modifier.fillMaxWidth().background(ExpeditionSurface).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Шаги за неделю", style = MaterialTheme.typography.titleLarge,
-            color = ExpeditionGold, fontFamily = FontFamily.Serif)
-        Text("$range · Дней с данными: ${week.knownDays} из ${week.windowDays}")
-        Text(
-            week.knownSteps?.let { "Всего по доступным данным: ${formatJourneySteps(it)}" }
-                ?: "Пока нет данных о шагах",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (LocalDensity.current.fontScale < 1.5f && week.knownDays > 0) {
-            val days = List(week.windowDays) { week.firstDay.plusDays(it.toLong()) }
-            val peak = days.mapNotNull { stepsByDay[it] }.max().coerceAtLeast(1)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                days.forEach { day ->
-                    val count = stepsByDay[day]
-                    Column(
-                        Modifier.weight(1f).clearAndSetSemantics {
-                            contentDescription = "${date.format(day)} — ${count?.let(::formatJourneySteps) ?: "нет данных"}"
-                        },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (count == null || count == 0L) {
-                            Text(if (count == null) "—" else "0", color = ExpeditionMuted)
-                        } else {
-                            val height = 4.dp + 48.dp * (count.toFloat() / peak.toFloat())
-                            Box(Modifier.width(12.dp).height(height).background(ExpeditionGold))
-                        }
-                        Text(day.dayOfMonth.toString(), fontSize = 12.sp, color = ExpeditionMuted)
-                    }
-                }
-            }
-        }
-        TextButton(onClick = { expanded = !expanded }) {
-            Text(if (expanded) "Скрыть разбивку по дням" else "Показать шаги по дням")
-        }
-        if (expanded) {
-            repeat(week.windowDays) { offset ->
-                val day = today.minusDays(offset.toLong())
-                val count = stepsByDay[day]?.let(::formatJourneySteps) ?: "нет данных"
-                Text("${date.format(day)} — $count")
-            }
-        }
     }
 }
 

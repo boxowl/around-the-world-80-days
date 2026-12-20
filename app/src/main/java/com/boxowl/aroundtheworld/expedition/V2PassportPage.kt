@@ -22,6 +22,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.text.style.LineBreak
+import com.boxowl.aroundtheworld.ExpeditionBackground
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -152,6 +155,30 @@ private fun Modifier.paper(top: Boolean) = clip(RoundedCornerShape(8.dp)).drawWi
         drawRect(paperInk.copy(alpha = 0.3f), Offset(edge, edge),
             androidx.compose.ui.geometry.Size(size.width - 2 * edge, size.height - 2 * edge),
             style = Stroke(1.dp.toPx()))
+    }
+}
+
+@Composable
+internal fun JourneyTicket(heading: String, route: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(vertical = 6.dp).paper(top = true).padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(heading, Modifier.padding(horizontal = 16.dp), color = stampInk,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading))
+        Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+            val inset = 13.dp.toPx()
+            drawLine(paperInk.copy(alpha = 0.48f), Offset(inset, center.y),
+                Offset(size.width - inset, center.y), strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
+            for (x in listOf(0f, size.width)) {
+                drawCircle(ExpeditionBackground, 8.dp.toPx(), Offset(x, center.y))
+            }
+        }
+        Text(route, Modifier.padding(horizontal = 16.dp), color = paperInk,
+            fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading))
     }
 }
 

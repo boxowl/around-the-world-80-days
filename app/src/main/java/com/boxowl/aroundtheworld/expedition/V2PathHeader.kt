@@ -57,6 +57,7 @@ internal fun V2PathHeader(
     onSelectStop: (String) -> Unit,
 ) {
     val largeText = LocalDensity.current.fontScale >= 1.5f
+    val narrow = LocalConfiguration.current.screenWidthDp < 360
     val position = panoramaPosition(bookMeters / 1000.0)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (position != null) {
@@ -74,8 +75,9 @@ internal fun V2PathHeader(
                     0f to Color.Black.copy(alpha = 0.62f), 0.24f to Color.Transparent,
                     0.81f to Color.Transparent, 1f to ExpeditionBackground,
                 )))
-                Text("Путь вокруг света", Modifier.align(Alignment.TopCenter).padding(14.dp),
-                    fontFamily = FontFamily.Serif, fontSize = 21.sp, lineHeight = 26.sp, textAlign = TextAlign.Center, color = Color.White)
+                Text("Путь вокруг света", Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp, vertical = if (largeText) 6.dp else 14.dp),
+                    fontFamily = FontFamily.Serif, fontSize = if (narrow && largeText) 17.sp else 21.sp,
+                    lineHeight = 26.sp, textAlign = TextAlign.Center, color = Color.White)
             }
         } else {
             Text("Путь вокруг света", fontFamily = FontFamily.Serif, fontSize = 21.sp)

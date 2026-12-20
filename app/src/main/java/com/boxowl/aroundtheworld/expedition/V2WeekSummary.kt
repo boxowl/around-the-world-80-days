@@ -22,6 +22,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +46,47 @@ import com.boxowl.aroundtheworld.ExpeditionText
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+// Decorative header only. Its silhouette never encodes, or overlaps, the bars.
+private fun DrawScope.weekRidge() {
+    val w = size.width
+    val h = minOf(size.height, 94.dp.toPx())
+    if (w <= 0f || h <= 0f) return
+    inset(left = 0f, top = 0f, right = 0f, bottom = size.height - h) {
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF101D32), Color(0xFF465879))))
+        stars(0.82f)
+        val moon = Offset(w * 0.84f, h * 0.28f)
+        drawCircle(Color(0xFFFFEABD), h * 0.16f, moon, alpha = 0.10f)
+        drawCircle(Color(0xFFFFEABD), h * 0.082f, moon)
+        val peaks = Path().apply {
+            moveTo(0f, h)
+            lineTo(w * 0.46f, h * 0.8f)
+            lineTo(w * 0.61f, h * 0.49f)
+            lineTo(w * 0.65f, h * 0.56f)
+            lineTo(w * 0.71f, h * 0.32f)
+            lineTo(w * 0.84f, h * 0.7f)
+            lineTo(w * 0.95f, h * 0.44f)
+            lineTo(w, h * 0.54f)
+            lineTo(w, h)
+            close()
+        }
+        drawPath(peaks, Color(0xFF192A3F))
+        val ridge = Path().apply {
+            moveTo(0f, h)
+            lineTo(w * 0.5f, h * 0.6f)
+            quadraticTo(w * 0.7f, h, w, h * 0.58f)
+            lineTo(w, h)
+            close()
+        }
+        drawPath(ridge, ExpeditionSurface)
+        drawRect(Brush.horizontalGradient(
+            0.38f to ExpeditionSurface, 0.81f to ExpeditionSurface.copy(alpha = 0f),
+        ))
+        drawRect(Brush.verticalGradient(
+            0.78f to ExpeditionSurface.copy(alpha = 0f), 1f to ExpeditionSurface,
+        ))
+    }
+}
 
 @Composable
 internal fun WeeklySteps(
@@ -67,12 +115,14 @@ internal fun WeeklySteps(
     val days = List(week.windowDays) { week.firstDay.plusDays(it.toLong()) }
     val peak = (days.mapNotNull { stepsByDay[it] }.maxOrNull() ?: 0L).coerceAtLeast(1L)
     Column(
-        Modifier.fillMaxWidth().background(ExpeditionSurface).padding(16.dp),
+        Modifier.fillMaxWidth().background(ExpeditionSurface).drawBehind { weekRidge() }.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Шаги за неделю", Modifier.semantics { heading() },
+        // Reserve the right edge for the moon even when the heading wraps.
+        val headerWidth = Modifier.fillMaxWidth(0.8f)
+        Text("Шаги за неделю", headerWidth.semantics { heading() },
             style = MaterialTheme.typography.titleLarge, color = ExpeditionGold, fontFamily = FontFamily.Serif)
-        Text(range, color = ExpeditionMuted)
+        Text(range, headerWidth, color = ExpeditionMuted)
         Text("Дней с данными: ${week.knownDays} из ${week.windowDays}")
         Text(
             week.knownSteps?.let { "Всего по доступным данным: ${formatJourneySteps(it)}" }
@@ -100,7 +150,10 @@ internal fun WeeklySteps(
                             Text(if (count == null) "—" else "0", color = ExpeditionMuted)
                         } else {
                             val height = 4.dp + 48.dp * (count.toFloat() / peak.toFloat())
-                            Box(Modifier.width(12.dp).height(height).background(ExpeditionGold, CircleShape))
+                            Box(Modifier.width(12.dp).height(height).background(
+                                Brush.verticalGradient(listOf(Color(0xFFFFE3A4), ExpeditionGold)),
+                                CircleShape,
+                            ))
                         }
                         Text(
                             weekday.format(day), style = MaterialTheme.typography.labelSmall,

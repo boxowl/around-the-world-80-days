@@ -412,7 +412,8 @@ private fun WelcomeScene(onV2Start: () -> Unit) {
         Box(Modifier.fillMaxWidth().height(300.dp).clipToBounds()) {
             SeamlessJourneyCanvas(
                 targetPosition = 0f,
-                description = "Лондон. Путешественник на вокзале перед отправлением.",
+                description = "Лондон. Фогг и Паспарту у паровоза под часами вокзала.",
+                showPassepartout = true,
                 time = LocalTime.NOON,
                 // Fixed twilight illustration before any journey distance exists.
                 distanceDarkness = 0.78f,
@@ -425,12 +426,12 @@ private fun WelcomeScene(onV2Start: () -> Unit) {
         Text("Вокруг света за 80 дней", Modifier.semantics { heading() },
             fontFamily = FontFamily.Serif, style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center, color = ExpeditionGold)
-        Text("Из Лондона в Лондон вместе с Фоггом и Паспарту. Ваши шаги открывают остановки, записи и штампы в паспорте.",
+        Text("Фогг и Паспарту ждут вас на перроне. Пройдите с ними вокруг света и вернитесь в Лондон.",
             textAlign = TextAlign.Center)
-        Text("Кругосветный маршрут v2 учитывает длину шага. Выберите её и режим путешествия перед стартом.",
+        Text("Ваши шаги открывают остановки, записи и штампы в паспорте. Перед стартом выберите длину шага и режим путешествия.",
             textAlign = TextAlign.Center, color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = onV2Start, modifier = Modifier.fillMaxWidth()) {
-            Text("Начать новую кругосветную экспедицию v2", textAlign = TextAlign.Center)
+        Button(onClick = onV2Start, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Настроить кругосветку v2", textAlign = TextAlign.Center)
         }
     }
 }

@@ -123,12 +123,7 @@ internal fun WeeklySteps(
         Text("Шаги за неделю", headerWidth.semantics { heading() },
             style = MaterialTheme.typography.titleLarge, color = ExpeditionGold, fontFamily = FontFamily.Serif)
         Text(range, headerWidth, color = ExpeditionMuted)
-        Text("Дней с данными: ${week.knownDays} из ${week.windowDays}")
-        Text(
-            week.knownSteps?.let { "Всего по доступным данным: ${formatJourneySteps(it)}" }
-                ?: "Пока нет данных о шагах",
-            style = MaterialTheme.typography.titleMedium,
-        )
+        WeekTotal(week)
         if (largeText || expanded) {
             days.asReversed().forEach { day ->
                 val label = if (day == today) "Сегодня, ${date.format(day)}" else dayLabel.format(day)
@@ -184,6 +179,29 @@ internal fun WeeklySteps(
                     textAlign = TextAlign.Center)
             }
         }
+    }
+}
+
+@Composable
+private fun WeekTotal(week: ActivityWeek) {
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (week.knownSteps == null) {
+            Text("Пока нет данных о шагах", textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleMedium)
+        } else {
+            Text("Всего по доступным данным", textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium)
+            Text(formatJourneySteps(week.knownSteps), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.headlineLarge,
+                color = ExpeditionGold, fontFamily = FontFamily.Serif)
+        }
+        Text("Дней с данными: ${week.knownDays}\u00A0из\u00A0${week.windowDays}",
+            textAlign = TextAlign.Center, color = ExpeditionMuted,
+            style = MaterialTheme.typography.bodyMedium)
     }
 }
 

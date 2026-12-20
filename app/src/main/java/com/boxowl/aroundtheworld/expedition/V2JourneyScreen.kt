@@ -61,6 +61,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -460,7 +462,7 @@ internal fun V2JourneyScreen(
                     Text("Настройки экспедиции", Modifier.fillMaxWidth().semantics { heading() },
                         style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif,
                         textAlign = TextAlign.Center)
-                    SettingsSection("Шаги из Health Connect") {
+                    SettingsSection("Шаги из Health Connect", JourneyIcons.Path) {
                         if (sync == V2SyncResult.PermissionRequired) {
                             Button(
                                 onClick = { permissionLauncher.launch(HealthConnectStepsGateway.PERMISSIONS) },
@@ -479,21 +481,21 @@ internal fun V2JourneyScreen(
                         StepSourceDetails()
                     }
                     SettingsSection(if (row.mode == JourneyMode.WAGER.name) "Пари на 80 календарных дней"
-                        else "Свободное путешествие") {
+                        else "Свободное путешествие", JourneyIcons.Compass) {
                         Text("Старт: ${format.format(Instant.parse(row.startedAt))} · пояс ${row.zone}")
                         WagerCalendarStatus(calendar, format)
                         Text("Длина шага: ${String.format(Locale.US, "%.1f", row.strideMillimeters / 10.0)} см (зафиксирована)")
                     }
-                    SettingsSection("Напоминания") {
+                    SettingsSection("Напоминания", JourneyIcons.Bell) {
                         ReminderSettingsControl()
                     }
-                    SettingsSection("Новая экспедиция") {
+                    SettingsSection("Новая экспедиция", JourneyIcons.Pennant) {
                         Text("Прежние экспедиции и данные первой версии сохранятся. Экран истории пока недоступен.")
                         OutlinedButton(onClick = onRestart, modifier = Modifier.fillMaxWidth()) {
                             Text("Начать новую экспедицию", textAlign = TextAlign.Center)
                         }
                     }
-                    SettingsSection("Данные на телефоне") {
+                    SettingsSection("Данные на телефоне", JourneyIcons.Phone) {
                         Text("Прогресс, штампы и дневник хранятся только на этом телефоне. Перенос на другой телефон и резервное копирование пока недоступны.")
                         Text("При удалении приложения или очистке данных вы потеряете все экспедиции. Шаги из Health Connect не восстановят их автоматически.")
                         LocalDataResetControl()
@@ -665,13 +667,24 @@ private fun RealDistance(label: String, distance: Double?, modifier: Modifier) {
 }
 
 @Composable
-private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+private fun SettingsSection(title: String, symbol: ImageVector, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(ExpeditionSurface).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(title, Modifier.semantics { heading() }, color = ExpeditionGold,
-            style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif)
+        val showSymbol = LocalDensity.current.fontScale < 1.5f
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (showSymbol) {
+                Icon(symbol, contentDescription = null, tint = ExpeditionGold,
+                    modifier = Modifier.size(32.dp)
+                        .border(1.dp, ExpeditionGold.copy(alpha = 0.46f), CircleShape).padding(5.dp))
+            }
+            Text(title, Modifier.weight(1f).semantics { heading() }, color = ExpeditionGold,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = if (showSymbol) 20.sp else 22.sp,
+                    lineBreak = LineBreak.Heading,
+                ), fontFamily = FontFamily.Serif)
+        }
         content()
     }
 }

@@ -17,7 +17,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import com.boxowl.aroundtheworld.ExpeditionGold
+import com.boxowl.aroundtheworld.expedition.scene.SeamlessJourneyCanvas
+import java.time.LocalTime
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -127,21 +139,31 @@ private fun LegacyExpeditionPanel(
             when (current) {
                 JourneyState.Loading -> CircularProgressIndicator()
                 JourneyState.NotStarted -> {
-                    Text("Настройка экспедиции", style = MaterialTheme.typography.titleLarge,
-                        fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                    WelcomeScene(onV2Start)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Text("Классический маршрут", Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge, color = ExpeditionGold,
+                        fontFamily = FontFamily.Serif)
                     Text("Выберите режим и темп до старта. Отсчёт шагов начнётся с момента нажатия «Начать экспедицию».")
-                    JourneyMode.entries.forEach { mode ->
-                        Row {
-                            RadioButton(selected = selectedModeName == mode.name, onClick = { selectedModeName = mode.name })
-                            Text(if (mode == JourneyMode.WAGER) "Пари на 80 календарных дней" else "Свободное путешествие без срока")
+                    Column(Modifier.selectableGroup()) {
+                        JourneyMode.entries.forEach { mode ->
+                            StartChoice(
+                                selected = selectedModeName == mode.name,
+                                label = if (mode == JourneyMode.WAGER) "Пари на 80 календарных дней"
+                                    else "Свободное путешествие без срока",
+                                onSelect = { selectedModeName = mode.name },
+                            )
                         }
                     }
                     if (selectedModeName == JourneyMode.WAGER.name) Text("Срок рассчитывается по часовому поясу на момент старта. Опоздание не удаляет путь или дневник.")
                     Text("Темп, шагов в день", style = MaterialTheme.typography.titleMedium)
-                    PACES.forEach { pace ->
-                        Row {
-                            RadioButton(selected = selectedPace == pace, onClick = { selectedPace = pace })
-                            Text("${formatSteps(pace.toLong())} шагов")
+                    Column(Modifier.selectableGroup()) {
+                        PACES.forEach { pace ->
+                            StartChoice(
+                                selected = selectedPace == pace,
+                                label = "${formatSteps(pace.toLong())} шагов",
+                                onSelect = { selectedPace = pace },
+                            )
                         }
                     }
                     Text("Полный маршрут: ${formatSteps(selectedPace * 80L)} шагов · Лондон → Суэц: ${formatSteps(selectedPace * 7L)} шагов.")
@@ -152,7 +174,6 @@ private fun LegacyExpeditionPanel(
                     Button(onClick = { model.start(JourneyMode.valueOf(selectedModeName), selectedPace) }) {
                         Text("Начать экспедицию")
                     }
-                    TextButton(onClick = onV2Start) { Text("Начать новую кругосветную экспедицию v2") }
                     Text("Можно начать без доступа. Подключите шаги позже: выбранные режим и темп сохранятся.")
                 }
                 JourneyState.StorageError -> {
@@ -380,3 +401,48 @@ private fun StepAccessPanel(
 }
 
 private fun formatSteps(value: Long): String = "%,d".format(java.util.Locale.forLanguageTag("ru-RU"), value)
+
+@Composable
+private fun WelcomeScene(onV2Start: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(300.dp).clipToBounds()) {
+            SeamlessJourneyCanvas(
+                targetPosition = 0f,
+                description = "Лондон. Путешественник на вокзале перед отправлением.",
+                time = LocalTime.of(18, 30),
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                0.79f to Color.Transparent, 1f to ExpeditionSurface,
+            )))
+        }
+        Text("Вокруг света за 80 дней", Modifier.semantics { heading() },
+            fontFamily = FontFamily.Serif, style = MaterialTheme.typography.headlineMedium,
+            textAlign = TextAlign.Center, color = ExpeditionGold)
+        Text("Из Лондона в Лондон вместе с Фоггом и Паспарту. Ваши шаги открывают остановки, записи и штампы в паспорте.",
+            textAlign = TextAlign.Center)
+        Text("Кругосветный маршрут v2 учитывает длину шага. Выберите её и режим путешествия перед стартом.",
+            textAlign = TextAlign.Center, color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = onV2Start, modifier = Modifier.fillMaxWidth()) {
+            Text("Начать новую кругосветную экспедицию v2", textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun StartChoice(selected: Boolean, label: String, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(label)
+    }
+}

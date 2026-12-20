@@ -981,13 +981,16 @@ private fun Ctx.seg8Mediterranean(layer: SceneLayer) {
         SceneLayer.FAR -> {
             cloudsW(layer, a8 - 0.6f, a9 + 0.8f, lerp(p.skyBottom, Color.White, 0.4f))
             // Open sea: butt-jointed with the Brindisi roadstead at a8.
-            seaW(layer, a8, a9 + 0.3f, 0.52f, 1.0f, lerp(p.skyBottom, far, 0.5f),
+            val bottom = if (pairedTravellers) 0.78f else 1f
+            seaW(layer, a8, a9 + 0.3f, 0.52f, bottom, lerp(p.skyBottom, far, 0.5f),
                 taperStart = 0f, taperEnd = 0.3f)
             glintsW(layer, a8 + 0.05f, a9 + 0.2f, 0.60f, p.celestial, 0.25f + p.lightAlpha * 0.5f)
         }
         SceneLayer.MID -> {
-            wavesW(layer, a8, a9 + 0.3f, 0.66f, mid)
-            wavesW(layer, a8 + 0.07f, a9 + 0.3f, 0.72f, mid)
+            if (!pairedTravellers) {
+                wavesW(layer, a8, a9 + 0.3f, 0.66f, mid)
+                wavesW(layer, a8 + 0.07f, a9 + 0.3f, 0.72f, mid)
+            }
         }
         SceneLayer.NEAR -> {
             // The sea leg (P08): the hero stands on the steamer's deck. Below
@@ -1006,6 +1009,41 @@ private fun Ctx.seg8Mediterranean(layer: SceneLayer) {
                 topLeft = Offset(funnelX, deckY - 0.2f * h), size = Size(0.045f * h, 0.02f * h))
             d.smoke(funnelX + 0.022f * h, deckY - 0.26f * h, lerp(p.skyBottom, Color.White, 0.3f), 1f)
             d.mast(sx(a8 + 0.95f, layer), gy(a8 + 0.95f), 0.3f * h, near)
+        }
+    }
+}
+
+// One shared waterline hides the lower edges of the distant banks.
+// Paint after the palms, before the hull and the canal steamer.
+private fun Ctx.suezWater() {
+    val left = sx(anchor(8), SceneLayer.MID)
+    if (left >= d.size.width) return
+    val water = lerp(p.skyBottom, p.mid, 0.42f)
+    d.drawRect(
+        Brush.horizontalGradient(
+            listOf(water.copy(alpha = 0f), water),
+            startX = left, endX = left + 0.09f * h,
+        ),
+        topLeft = Offset(left, 0.672f * h),
+        size = Size(d.size.width - left, 0.328f * h),
+    )
+    // Short, broken reflections widen towards the viewer. Keep their seeds
+    // relative to the port so dragging the panorama never reshuffles them.
+    val first = floor(-left / (0.12f * h)).toInt().coerceAtLeast(0)
+    val last = floor((d.size.width - left) / (0.12f * h)).toInt()
+    for (column in first..last) {
+        for (row in 0..5) {
+            val x = left + (column * 0.12f + hash(column, row, 4.3) * 0.065f) * h
+            val y = (0.68f + row * 0.019f + hash(column, row, 7.1) * 0.01f) * h
+            val width = (0.012f + 0.004f * row + hash(column, row, 2.7) * 0.02f) * h
+            val bright = hash(column, row, 9.7) > 0.6f
+            d.drawLine(
+                if (bright) p.celestial else p.mid,
+                Offset(x, y), Offset(x + width, y),
+                strokeWidth = (0.002f + row * 0.00045f) * h,
+                cap = StrokeCap.Round,
+                alpha = if (bright) 0.44f else 0.32f,
+            )
         }
     }
 }
@@ -1030,24 +1068,26 @@ private fun Ctx.seg9Suez(layer: SceneLayer) {
             d.palm(sx(a9 + 0.85f, layer), 0.672f * h, 0.19f * h, mid, seed = a9 + 0.85f)
         }
         SceneLayer.NEAR -> {
-            // Suez canal: flat water behind the near bank the hero walks on.
-            val water = lerp(p.skyBottom, far, 0.4f)
-            val path = Path()
-            val steps = 16
-            for (s in 0..steps) {
-                val wx = a9 + 0.04f + (end - a9 - 0.04f) * s / steps
-                val x = sx(wx, SceneLayer.NEAR)
-                if (s == 0) path.moveTo(x, 0.7f * h) else path.lineTo(x, 0.7f * h)
+            if (!pairedTravellers) {
+                // Suez canal: flat water behind the near bank the hero walks on.
+                val water = lerp(p.skyBottom, far, 0.4f)
+                val path = Path()
+                val steps = 16
+                for (s in 0..steps) {
+                    val wx = a9 + 0.04f + (end - a9 - 0.04f) * s / steps
+                    val x = sx(wx, SceneLayer.NEAR)
+                    if (s == 0) path.moveTo(x, 0.7f * h) else path.lineTo(x, 0.7f * h)
+                }
+                for (s in steps downTo 0) {
+                    val wx = a9 + 0.04f + (end - a9 - 0.04f) * s / steps
+                    path.lineTo(sx(wx, SceneLayer.NEAR), gy(wx))
+                }
+                path.close()
+                d.drawPath(path, Brush.verticalGradient(
+                    0f to water.copy(alpha = 0f), 0.45f to water,
+                    startY = 0.7f * h, endY = 0.78f * h,
+                ))
             }
-            for (s in steps downTo 0) {
-                val wx = a9 + 0.04f + (end - a9 - 0.04f) * s / steps
-                path.lineTo(sx(wx, SceneLayer.NEAR), gy(wx))
-            }
-            path.close()
-            d.drawPath(path, Brush.verticalGradient(
-                0f to water.copy(alpha = 0f), 0.45f to water,
-                startY = 0.7f * h, endY = 0.78f * h,
-            ))
             d.steamer(sx(a9 + 0.3f, layer), sx(a9 + 0.62f, layer), 0.745f * h, near, p, 1f, seed = a9 + 0.3f)
             d.mast(sx(a9 + 0.8f, layer), 0.75f * h, 0.2f * h, near)
             groundStrip(a9, end, near)
@@ -1101,5 +1141,6 @@ internal fun DrawScope.drawWorldSegments(
             drawSegment(ctx, segment, layer)
         }
         if (layer == SceneLayer.FAR) horizonHaze(palette)
+        if (pairedTravellers && layer == SceneLayer.MID && last >= 8) ctx.suezWater()
     }
 }

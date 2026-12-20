@@ -165,7 +165,6 @@ internal fun V2JourneyScreen(
                                 Text("Доступ к шагам", textAlign = TextAlign.Center)
                             }
                         }
-                        val route = "${travel.from} → ${travel.to}"
                         val hasReadings = snapshot.ledger.confirmedMetersByDay.isNotEmpty()
                         JourneyDistances(
                             todayKm = snapshot.ledger.confirmedMetersByDay[today]?.let { it / 1000.0 },
@@ -174,12 +173,7 @@ internal fun V2JourneyScreen(
                             stacked = largeText || narrow,
                         )
                         HorizontalDivider(Modifier.width(64.dp), color = ExpeditionGold)
-                        Text(
-                            if (travel.completed) "Маршрут завершён · ${travel.transport}: $route"
-                            else "Текущий транспорт: ${travel.transport} · $route · глава ${travel.chapter}",
-                            fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        JourneyLegCaption(travel)
                         Text("Спутники: ${V2CompanionRoster.label(bookKm)}", color = ExpeditionMuted,
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodyMedium)
@@ -385,6 +379,29 @@ internal fun V2JourneyScreen(
                     )
                 }
         }
+    }
+}
+
+@Composable
+private fun JourneyLegCaption(travel: V2CurrentTransport.Status) {
+    val route = "${travel.from} → ${travel.to}"
+    val spoken = if (travel.completed) "Маршрут завершён · ${travel.transport}: $route"
+        else "Текущий транспорт: ${travel.transport} · $route · глава ${travel.chapter}"
+    val chapter = if (travel.completed) "Маршрут завершён" else "Глава\u00A0${travel.chapter}"
+    Column(
+        Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(spoken) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "$chapter ·\u00A0${travel.transport}",
+            color = ExpeditionGold, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading),
+        )
+        Text(
+            "${travel.from} →\u00A0${travel.to}",
+            fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading),
+        )
     }
 }
 

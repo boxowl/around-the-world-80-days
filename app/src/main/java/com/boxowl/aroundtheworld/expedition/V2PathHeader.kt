@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -55,10 +56,12 @@ internal fun V2PathHeader(
     steps: Long?,
     onSelectStop: (String) -> Unit,
 ) {
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     val position = panoramaPosition(bookMeters / 1000.0)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (position != null) {
-            val height = (LocalConfiguration.current.screenHeightDp.dp * 0.48f).coerceIn(220.dp, 540.dp)
+            val fraction = if (largeText) 0.38f else 0.48f
+            val height = (LocalConfiguration.current.screenHeightDp.dp * fraction).coerceIn(220.dp, 540.dp)
             Box(Modifier.fillMaxWidth().height(height)) {
                 SeamlessJourneyCanvas(
                     targetPosition = position,
@@ -72,16 +75,22 @@ internal fun V2PathHeader(
                     0.81f to Color.Transparent, 1f to ExpeditionBackground,
                 )))
                 Text("Путь вокруг света", Modifier.align(Alignment.TopCenter).padding(14.dp),
-                    fontFamily = FontFamily.Serif, fontSize = 21.sp, color = Color.White)
+                    fontFamily = FontFamily.Serif, fontSize = 21.sp, lineHeight = 26.sp, textAlign = TextAlign.Center, color = Color.White)
             }
         } else {
             Text("Путь вокруг света", fontFamily = FontFamily.Serif, fontSize = 21.sp)
             V2GlobeMap(bookMeters, false, onSelectStop)
         }
-        Text("ДЕНЬ $day    ·    ШАГИ СЕГОДНЯ", color = ExpeditionMuted, fontSize = 12.sp,
-            letterSpacing = 2.sp, textAlign = TextAlign.Center)
+        val label = if (largeText) "День $day • Шаги сегодня" else "ДЕНЬ $day    ·    ШАГИ СЕГОДНЯ"
+        Text(label, color = ExpeditionMuted, fontSize = 12.sp,
+            letterSpacing = if (largeText) 0.sp else 2.sp, textAlign = TextAlign.Center)
+        val counterSize = when {
+            steps == null -> 30.sp
+            largeText -> 42.sp
+            else -> 54.sp
+        }
         Text(steps?.let(::formatJourneySteps) ?: "Нет данных", color = ExpeditionGold,
-            fontFamily = FontFamily.Serif, fontSize = if (steps == null) 32.sp else 54.sp,
+            fontFamily = FontFamily.Serif, fontSize = counterSize, lineHeight = counterSize * 1.15f,
             textAlign = TextAlign.Center)
     }
 }

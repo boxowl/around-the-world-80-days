@@ -2,6 +2,7 @@ package com.boxowl.aroundtheworld.expedition.scene
 
 import android.provider.Settings
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import com.boxowl.aroundtheworld.expedition.lerp
 import com.boxowl.aroundtheworld.expedition.phasePalette
 import androidx.compose.foundation.Canvas
@@ -451,9 +452,22 @@ internal fun SeamlessJourneyCanvas(
                 celestial(palette, Offset(0.72f, 0.26f), moon = distanceDarkness > 0.5f)
             }
             drawWorldSegments(layout, cameraX, viewWidth, palette)
+            val heroX = JourneyCamera.screenFraction(heroWorldX, SceneLayer.NEAR, cameraX, viewWidth) * size.width
+            val ground = TerrainProfile.groundYAt(layout, heroWorldX) * size.height
+            // A pool of lamplight keeps the silhouette legible against dark scenery.
+            if (distanceDarkness != null && distanceDarkness > 0.5f) {
+                val center = Offset(heroX, ground - size.height * 0.06f)
+                val radius = size.height * 0.145f
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(palette.light.copy(alpha = 0.44f), palette.light.copy(alpha = 0f)),
+                        center, radius,
+                    ),
+                    radius, center, alpha = (distanceDarkness - 0.5f) * 2f,
+                )
+            }
             hero(
-                JourneyCamera.screenFraction(heroWorldX, SceneLayer.NEAR, cameraX, viewWidth) * size.width,
-                TerrainProfile.groundYAt(layout, heroWorldX) * size.height,
+                heroX, ground,
                 palette,
                 walkPhase.floatValue,
                 gait.floatValue,

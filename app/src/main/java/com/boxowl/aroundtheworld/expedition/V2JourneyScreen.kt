@@ -90,7 +90,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/** The first production v2 surface; the illustrated globe follows as a separate block. */
+/** The v2 journey tabs share the same confirmed expedition snapshot. */
 @Composable
 internal fun V2JourneyScreen(
     current: V2JourneyState.Active,
@@ -157,13 +157,19 @@ internal fun V2JourneyScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        if (todaySteps == null && !current.syncing && sync == V2SyncResult.PermissionRequired) {
+                            OutlinedButton(onClick = { page = "settings" }) {
+                                Text("Доступ к шагам", textAlign = TextAlign.Center)
+                            }
+                        }
                         val route = "${travel.from} → ${travel.to}"
                         Text(buildAnnotatedString {
                             append("Расчётное реальное расстояние: ")
                             withStyle(SpanStyle(color = ExpeditionGold)) { append("${km(realKm)} км") }
-                        })
+                        }, textAlign = TextAlign.Center)
                         Text("Книжный прогресс: ${preciseBookKm(bookKm)} км",
-                            color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium)
+                            color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center)
                         HorizontalDivider(Modifier.width(64.dp), color = ExpeditionGold)
                         Text(
                             if (travel.completed) "Маршрут завершён · ${travel.transport}: $route"
@@ -172,6 +178,7 @@ internal fun V2JourneyScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text("Спутники: ${V2CompanionRoster.label(bookKm)}", color = ExpeditionMuted,
+                            textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodyMedium)
                         CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyMedium.copy(
                             textAlign = TextAlign.Center,
@@ -281,6 +288,13 @@ internal fun V2JourneyScreen(
                 }
                 else -> {
                     Text("Настройки экспедиции", style = MaterialTheme.typography.headlineMedium)
+                    SyncStatus(sync, current.syncing)
+                    if (sync == V2SyncResult.PermissionRequired) {
+                        Button(onClick = { permissionLauncher.launch(HealthConnectStepsGateway.PERMISSIONS) }) {
+                            Text("Разрешить чтение шагов", textAlign = TextAlign.Center)
+                        }
+                    }
+                    OutlinedButton(onClick = onRefresh, enabled = !current.syncing) { Text("Сверить шаги") }
                     Text(if (row.mode == JourneyMode.WAGER.name) "Пари на 80 календарных дней" else "Свободное путешествие")
                     Text("Старт: ${format.format(Instant.parse(row.startedAt))} · пояс ${row.zone}")
                     WagerCalendarStatus(calendar, format)
@@ -290,13 +304,6 @@ internal fun V2JourneyScreen(
                     Text("Расчётное реальное расстояние: дневные шаги × сохранённая длина шага, с округлением вниз до целого метра за день. Книжный путь = сумма расчётных метров × 20. GPS и Distance не используются.")
                     Text("Повторная сверка может исправить итоги прошлых дней.")
                     row.lastReadAt?.let { Text("Последняя успешная сверка: ${format.format(Instant.parse(it))}") }
-                    SyncStatus(sync, current.syncing)
-                    if (sync == V2SyncResult.PermissionRequired) {
-                        Button(onClick = { permissionLauncher.launch(HealthConnectStepsGateway.PERMISSIONS) }) {
-                            Text("Разрешить чтение шагов")
-                        }
-                    }
-                    OutlinedButton(onClick = onRefresh, enabled = !current.syncing) { Text("Сверить шаги") }
                     ReminderSettingsControl()
                     Text("Прогресс, штампы и дневник хранятся только на этом телефоне. Приложение пока не переносит их на новый телефон и не создаёт резервную копию. При удалении приложения или очистке его данных они будут утрачены; шаги в Health Connect не восстановят их автоматически.")
                     OutlinedButton(onClick = onRestart) { Text("Начать новую экспедицию") }

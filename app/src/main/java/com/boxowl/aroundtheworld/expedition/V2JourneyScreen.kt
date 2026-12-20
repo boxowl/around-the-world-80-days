@@ -197,7 +197,8 @@ internal fun V2JourneyScreen(
                     }
                 }
                 "map" -> {
-                    Text("Карта остановок", style = MaterialTheme.typography.headlineMedium)
+                    Text("Карта остановок", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                        fontFamily = FontFamily.Serif, style = MaterialTheme.typography.headlineMedium)
                     V2GlobeMap(displayBookMeters, V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)) {
                         selectedStopId = it
                     }
@@ -205,6 +206,8 @@ internal fun V2JourneyScreen(
                         if (V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters))
                             "Просмотр прошлого: ${preciseBookKm(displayBookMeters / 1000.0)} книжных км из подтверждённых ${preciseBookKm(confirmedBookMeters / 1000.0)} км."
                         else "Текущая позиция: ${preciseBookKm(confirmedBookMeters / 1000.0)} книжных км.",
+                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                        color = ExpeditionGold, style = MaterialTheme.typography.titleMedium,
                     )
                     Slider(
                         modifier = Modifier.semantics {
@@ -221,33 +224,60 @@ internal fun V2JourneyScreen(
                     if (V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)) {
                         OutlinedButton(onClick = { browseBookMeters = null }) { Text("Вернуться к текущей") }
                     }
-                    Text("Просмотр меняет только карту; сохранённый путь, штампы и открытые остановки не меняются.")
+                    Text("Просмотр меняет только карту. Путь, штампы и открытые остановки сохраняются.",
+                        color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     val selectedCard = GlobeStopCardsV1.cards.firstOrNull { it.occurrenceId == selectedStopId }
                         ?: GlobeStopCardsV1.cards.first()
                     val detail = V2StopCardDetails.of(selectedCard, confirmedBookMeters)
-                    Text("Выбрана остановка: ${selectedCard.mapLabel()}", style = MaterialTheme.typography.titleMedium)
-                    Text("Глава ${detail.chapter} · ${detail.arrival}")
-                    Text("Порог: ≈${preciseBookKm(detail.thresholdBookKm)} книжных км")
-                    Text(if (detail.reached) "Достигнута" else "Впереди")
-                    val note = V2MapNarrative.forCard(selectedCard, snapshot.passport)
-                    Text("Запись главы", style = MaterialTheme.typography.titleSmall)
-                    Text(when {
-                        note == null -> "Для этой остановки записи главы пока нет."
-                        note.opened -> note.text
-                        else -> "Запись пока закрыта."
-                    })
                     val selectedIndex = GlobeStopCardsV1.cards.indexOf(selectedCard)
-                    Text("Остановка ${selectedIndex + 1} из ${GlobeStopCardsV1.cards.size}")
-                    OutlinedButton(onClick = { showStopPicker = true }) { Text("Выбрать остановку") }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val note = V2MapNarrative.forCard(selectedCard, snapshot.passport)
+                    Column(
+                        Modifier.fillMaxWidth().background(ExpeditionSurface).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Остановка ${selectedIndex + 1} из ${GlobeStopCardsV1.cards.size}",
+                            color = ExpeditionMuted, style = MaterialTheme.typography.labelLarge)
+                        Text(buildAnnotatedString {
+                            withStyle(SpanStyle(color = ExpeditionMuted, fontSize = 14.sp)) {
+                                append("Выбрана остановка: ")
+                            }
+                            append(selectedCard.mapLabel())
+                        }, fontFamily = FontFamily.Serif, color = ExpeditionGold,
+                            style = MaterialTheme.typography.titleLarge)
+                        Text("Глава ${detail.chapter} · ${detail.arrival}")
+                        Text("Порог: ≈${preciseBookKm(detail.thresholdBookKm)} книжных км",
+                            color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium)
+                        Text(if (detail.reached) "Достигнута" else "Впереди",
+                            color = if (detail.reached) ExpeditionGold else ExpeditionMuted)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        Text("Запись главы", fontFamily = FontFamily.Serif,
+                            style = MaterialTheme.typography.titleMedium)
+                        Text(when {
+                            note == null -> "Для этой остановки записи главы пока нет."
+                            note.opened -> note.text
+                            else -> "Запись пока закрыта."
+                        })
+                    }
+                    OutlinedButton(onClick = { showStopPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать остановку") }
+                    val stopControls: @Composable (Modifier) -> Unit = { buttonModifier ->
                         OutlinedButton(
+                            modifier = buttonModifier,
                             onClick = { selectedStopId = GlobeStopCardsV1.cards[selectedIndex - 1].occurrenceId },
                             enabled = selectedIndex > 0,
-                        ) { Text("Предыдущая остановка") }
+                        ) { Text("Предыдущая остановка", textAlign = TextAlign.Center) }
                         OutlinedButton(
+                            modifier = buttonModifier,
                             onClick = { selectedStopId = GlobeStopCardsV1.cards[selectedIndex + 1].occurrenceId },
                             enabled = selectedIndex < GlobeStopCardsV1.cards.lastIndex,
-                        ) { Text("Следующая остановка") }
+                        ) { Text("Следующая остановка", textAlign = TextAlign.Center) }
+                    }
+                    if (LocalDensity.current.fontScale >= 1.5f) {
+                        stopControls(Modifier.fillMaxWidth())
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            stopControls(Modifier.weight(1f))
+                        }
                     }
                     if (showStopPicker) {
                         AlertDialog(

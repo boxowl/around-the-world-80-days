@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,6 +60,7 @@ internal fun WeeklySteps(
     val largeText = LocalDensity.current.fontScale >= 1.5f
     var expanded by rememberSaveable(expeditionId) { mutableStateOf(false) }
     val date = remember { DateTimeFormatter.ofPattern("dd.MM") }
+    val weekday = remember { DateTimeFormatter.ofPattern("EE", Locale.forLanguageTag("ru")) }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EE, dd.MM", Locale.forLanguageTag("ru")) }
     val range = if (week.windowDays == 1) date.format(today)
         else "${date.format(week.firstDay)} – ${date.format(today)}"
@@ -79,15 +81,18 @@ internal fun WeeklySteps(
         )
         if (largeText || expanded) {
             days.asReversed().forEach { day ->
-                DayLine(dayLabel.format(day), stepsByDay[day], peak, largeText)
+                val label = if (day == today) "Сегодня, ${date.format(day)}" else dayLabel.format(day)
+                DayLine(label, stepsByDay[day], peak, largeText, day == today)
             }
         } else if (week.knownDays > 0) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 days.forEach { day ->
                     val count = stepsByDay[day]
+                    val isToday = day == today
+                    val spokenDate = if (isToday) "Сегодня, ${dayLabel.format(day)}" else dayLabel.format(day)
                     Column(
                         Modifier.weight(1f).clearAndSetSemantics {
-                            contentDescription = "${dayLabel.format(day)} — ${count?.let(::formatJourneySteps) ?: "нет данных"}"
+                            contentDescription = "$spokenDate — ${count?.let(::formatJourneySteps) ?: "нет данных"}"
                         },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -97,7 +102,21 @@ internal fun WeeklySteps(
                             val height = 4.dp + 48.dp * (count.toFloat() / peak.toFloat())
                             Box(Modifier.width(12.dp).height(height).background(ExpeditionGold, CircleShape))
                         }
-                        Text(day.dayOfMonth.toString(), fontSize = 12.sp, color = ExpeditionMuted)
+                        Text(
+                            weekday.format(day), style = MaterialTheme.typography.labelSmall,
+                            color = if (isToday) ExpeditionGold else ExpeditionMuted,
+                        )
+                        Box(
+                            Modifier.size(28.dp).then(
+                                if (isToday) Modifier.background(ExpeditionGold, CircleShape) else Modifier
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                day.dayOfMonth.toString(), fontSize = 12.sp, lineHeight = 16.sp,
+                                color = if (isToday) ExpeditionSurface else ExpeditionText,
+                            )
+                        }
                     }
                 }
             }
@@ -116,18 +135,19 @@ internal fun WeeklySteps(
 }
 
 @Composable
-private fun DayLine(label: String, count: Long?, peak: Long, largeText: Boolean) {
+private fun DayLine(label: String, count: Long?, peak: Long, largeText: Boolean, isToday: Boolean) {
+    val labelColor = if (isToday) ExpeditionGold else ExpeditionMuted
     val value = count?.let(::formatJourneySteps) ?: "нет данных"
     Column(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (largeText) {
-            Text(label, color = ExpeditionMuted)
+            Text(label, color = labelColor)
             Text(value, color = if (count == null) ExpeditionMuted else ExpeditionText)
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(label, color = ExpeditionMuted)
+                Text(label, color = labelColor)
                 Text(value, Modifier.weight(1f), textAlign = TextAlign.End,
                     color = if (count == null) ExpeditionMuted else ExpeditionText)
             }

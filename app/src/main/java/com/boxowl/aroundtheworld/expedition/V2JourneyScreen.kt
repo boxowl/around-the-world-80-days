@@ -78,7 +78,6 @@ import com.boxowl.aroundtheworld.expedition.globe.V2MapNarrative
 import com.boxowl.aroundtheworld.expedition.globe.V2StopCardDetails
 import com.boxowl.aroundtheworld.expedition.globe.V2BrowsePosition
 import com.boxowl.aroundtheworld.expedition.globe.V2GlobeMap
-import com.boxowl.aroundtheworld.expedition.passport.StampId
 import com.boxowl.aroundtheworld.expedition.route.RouteMeasure
 import com.boxowl.aroundtheworld.health.HealthConnectStepsGateway
 import java.math.BigDecimal
@@ -267,24 +266,9 @@ internal fun V2JourneyScreen(
                         )
                     }
                 }
-                "passport" -> {
-                    Text("Паспорт экспедиции", style = MaterialTheme.typography.headlineMedium)
-                    Text("Штампы этой попытки сохраняются после корректировок шагов.")
-                    StampId.entries.forEach { stamp ->
-                        val granted = snapshot.passport.granted.containsKey(stamp)
-                        val date = snapshot.passport.granted[stamp]
-                        Text(
-                            "${if (granted) "●" else "○"} ${stampName(stamp)} — " +
-                                if (!granted) "впереди" else date?.let(format::format) ?: "дата неизвестна",
-                        )
-                        OutlinedButton(
-                            modifier = Modifier.semantics { stateDescription = if (granted) "Штамп получен" else "Штамп впереди" },
-                            onClick = {
-                                selectedStopId = V2MapNarrative.occurrenceIdFor(stamp)
-                                page = "map"
-                            },
-                        ) { Text("На карте: ${stampName(stamp)}") }
-                    }
+                "passport" -> V2PassportPage(snapshot.passport, format) { stamp ->
+                    selectedStopId = V2MapNarrative.occurrenceIdFor(stamp)
+                    page = "map"
                 }
                 else -> {
                     Text("Настройки экспедиции", style = MaterialTheme.typography.headlineMedium)
@@ -502,16 +486,4 @@ private fun GlobeStopCard.mapLabel(): String = when (occurrenceId) {
     "london#1" -> "$nameRu · старт"
     "london#2" -> "$nameRu · финиш"
     else -> nameRu
-}
-
-private fun stampName(stamp: StampId): String = when (stamp) {
-    StampId.LONDON_START -> "Лондон · старт"
-    StampId.SUEZ_FINISH -> "Суэц"
-    StampId.BOMBAY_FINISH -> "Бомбей"
-    StampId.CALCUTTA_FINISH -> "Калькутта"
-    StampId.HONG_KONG_FINISH -> "Гонконг"
-    StampId.YOKOHAMA_FINISH -> "Иокогама"
-    StampId.SAN_FRANCISCO_FINISH -> "Сан-Франциско"
-    StampId.NEW_YORK_FINISH -> "Нью-Йорк"
-    StampId.LONDON_FINISH -> "Лондон · финиш"
 }

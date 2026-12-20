@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -108,7 +107,7 @@ internal fun V2PassportPage(
                 .background(Color(0xFF653D29)).padding(4.dp),
         ) {
             spreads[page].forEachIndexed { index, stamp ->
-                if (index > 0) Box(Modifier.fillMaxWidth().height(2.dp))
+                if (index > 0) PassportBinding()
                 val granted = stamp in passport.granted
                 val name = stampName(stamp)
                 val visibleName = name.replace("-", "-\u200B").replace(" · ", "\u00A0·\u00A0")
@@ -154,6 +153,29 @@ internal fun V2PassportPage(
     Text("Штампы этой попытки сохраняются после корректировок шагов.",
         Modifier.fillMaxWidth(), color = ExpeditionMuted, textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun PassportBinding() {
+    Canvas(Modifier.fillMaxWidth().height(7.dp)) {
+        val margin = 12.dp.toPx()
+        val span = size.width - 2 * margin
+        if (span <= 0f) return@Canvas
+        val stitches = (span / 12.dp.toPx()).toInt().coerceAtLeast(1)
+        val pitch = span / stitches
+        val leather = Color(0xFF341E14)
+        val thread = Color(0xFFEAC791)
+        drawLine(leather, Offset(0f, center.y), Offset(size.width, center.y), 2.dp.toPx())
+        for (i in 0..stitches) {
+            val hole = Offset(margin + i * pitch, center.y)
+            drawCircle(leather, 1.65.dp.toPx(), hole)
+            if (i < stitches) {
+                val start = hole + Offset(pitch * 0.1f, 0.35.dp.toPx())
+                val end = hole + Offset(pitch * 0.9f, -0.35.dp.toPx())
+                drawLine(thread, start, end, 1.1.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+    }
 }
 
 private val paperInk = Color(0xFF423727)

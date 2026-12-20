@@ -26,6 +26,7 @@ import com.boxowl.aroundtheworld.ExpeditionMuted
 import com.boxowl.aroundtheworld.ExpeditionSurface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,6 +119,11 @@ internal fun V2JourneyScreen(
     val row = snapshot.expedition
     var browseBookMeters by rememberSaveable(row.id) { mutableStateOf<Long?>(null) }
     var selectedStopId by rememberSaveable(row.id) { mutableStateOf(GlobeStopCardsV1.cards.first().occurrenceId) }
+    var revealStop by remember(row.id) { mutableStateOf(false) }
+    fun selectStop(id: String) {
+        selectedStopId = id
+        revealStop = true
+    }
     var showStopPicker by rememberSaveable(row.id) { mutableStateOf(false) }
     val confirmedBookMeters = snapshot.ledger.totalBookMeters
     LaunchedEffect(row.id, confirmedBookMeters) {
@@ -163,7 +169,7 @@ internal fun V2JourneyScreen(
                     val weekTarget = remember { BringIntoViewRequester() }
                     val pathScope = rememberCoroutineScope()
                     V2PathHeader(confirmedBookMeters, realKm, calendar.dayNumber, todaySteps) {
-                        selectedStopId = it
+                        selectStop(it)
                         browseBookMeters = null
                         page = "map"
                     }
@@ -232,8 +238,27 @@ internal fun V2JourneyScreen(
                 "map" -> {
                     Text("Карта остановок", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                         fontFamily = FontFamily.Serif, style = MaterialTheme.typography.headlineMedium)
-                    V2GlobeMap(displayBookMeters, V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)) {
-                        selectedStopId = it
+                    val mapScope = rememberCoroutineScope()
+                    val cardTarget = remember { BringIntoViewRequester() }
+                    val titleTarget = remember { BringIntoViewRequester() }
+                    LaunchedEffect(revealStop) {
+                        if (revealStop) {
+                            try {
+                                cardTarget.bringIntoView()
+                                // A tall card approached from the picker below can expose only its end.
+                                titleTarget.bringIntoView()
+                            } finally {
+                                revealStop = false
+                            }
+                        }
+                    }
+                    // Reserve the globe's height while the coastline loads above the selected card.
+                    Box(Modifier.fillMaxWidth().heightIn(min = 320.dp)) {
+                        V2GlobeMap(
+                            displayBookMeters,
+                            V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters),
+                            onSelectStop = ::selectStop,
+                        )
                     }
                     Text(
                         if (V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters))
@@ -267,18 +292,25 @@ internal fun V2JourneyScreen(
                     val selectedIndex = GlobeStopCardsV1.cards.indexOf(selectedCard)
                     val note = V2MapNarrative.forCard(selectedCard, snapshot.passport)
                     Column(
-                        Modifier.fillMaxWidth().background(ExpeditionSurface).padding(16.dp),
+                        Modifier.fillMaxWidth().bringIntoViewRequester(cardTarget)
+                            .background(ExpeditionSurface).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Остановка ${selectedIndex + 1} из ${GlobeStopCardsV1.cards.size}",
-                            color = ExpeditionMuted, style = MaterialTheme.typography.labelLarge)
-                        Text(buildAnnotatedString {
-                            withStyle(SpanStyle(color = ExpeditionMuted, fontSize = 14.sp)) {
-                                append("Выбрана остановка: ")
-                            }
-                            append(selectedCard.mapLabel())
-                        }, fontFamily = FontFamily.Serif, color = ExpeditionGold,
-                            style = MaterialTheme.typography.titleLarge)
+                        Column(
+                            Modifier.bringIntoViewRequester(titleTarget),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Остановка ${selectedIndex + 1} из ${GlobeStopCardsV1.cards.size}",
+                                color = ExpeditionMuted, style = MaterialTheme.typography.labelLarge)
+                            Text(buildAnnotatedString {
+                                withStyle(SpanStyle(color = ExpeditionMuted, fontSize = 14.sp)) {
+                                    append("Выбрана остановка: ")
+                                }
+                                append(selectedCard.mapLabel())
+                            }, modifier = Modifier.semantics { heading() },
+                                fontFamily = FontFamily.Serif, color = ExpeditionGold,
+                                style = MaterialTheme.typography.titleLarge)
+                        }
                         Text("Глава ${detail.chapter} · ${detail.arrival}")
                         Text("Порог: ≈${preciseBookKm(detail.thresholdBookKm)} книжных км",
                             color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium)
@@ -292,17 +324,21 @@ internal fun V2JourneyScreen(
                             note.opened -> note.text
                             else -> "Запись пока закрыта."
                         })
+                        TextButton(
+                            onClick = { mapScope.launch { pageScroll.animateScrollTo(0) } },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("К глобусу ↑", textAlign = TextAlign.Center) }
                     }
                     OutlinedButton(onClick = { showStopPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать остановку") }
                     val stopControls: @Composable (Modifier) -> Unit = { buttonModifier ->
                         OutlinedButton(
                             modifier = buttonModifier,
-                            onClick = { selectedStopId = GlobeStopCardsV1.cards[selectedIndex - 1].occurrenceId },
+                            onClick = { selectStop(GlobeStopCardsV1.cards[selectedIndex - 1].occurrenceId) },
                             enabled = selectedIndex > 0,
                         ) { Text("Предыдущая остановка", textAlign = TextAlign.Center) }
                         OutlinedButton(
                             modifier = buttonModifier,
-                            onClick = { selectedStopId = GlobeStopCardsV1.cards[selectedIndex + 1].occurrenceId },
+                            onClick = { selectStop(GlobeStopCardsV1.cards[selectedIndex + 1].occurrenceId) },
                             enabled = selectedIndex < GlobeStopCardsV1.cards.lastIndex,
                         ) { Text("Следующая остановка", textAlign = TextAlign.Center) }
                     }
@@ -321,7 +357,7 @@ internal fun V2JourneyScreen(
                                 LazyColumn(Modifier.heightIn(max = 400.dp)) {
                                     items(GlobeStopCardsV1.cards, key = { it.occurrenceId }) { card ->
                                         TextButton(onClick = {
-                                            selectedStopId = card.occurrenceId
+                                            selectStop(card.occurrenceId)
                                             showStopPicker = false
                                         }) { Text(card.mapLabel()) }
                                     }
@@ -332,7 +368,7 @@ internal fun V2JourneyScreen(
                     }
                 }
                 "passport" -> V2PassportPage(snapshot.passport, format) { stamp ->
-                    selectedStopId = V2MapNarrative.occurrenceIdFor(stamp)
+                    selectStop(V2MapNarrative.occurrenceIdFor(stamp))
                     page = "map"
                 }
                 else -> {

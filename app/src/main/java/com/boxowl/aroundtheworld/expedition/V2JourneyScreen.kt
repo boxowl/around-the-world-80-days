@@ -42,6 +42,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -550,27 +553,39 @@ internal fun V2StartDialog(
         runCatching { BigDecimal(strideCentimeters.replace(',', '.')).movePointRight(1).longValueExact() }
             .getOrNull()?.takeIf { it > 0L }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = ExpeditionSurface,
-        title = {
-            Text("Новая экспедиция v2", fontFamily = FontFamily.Serif, color = ExpeditionGold)
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                JourneyMode.entries.forEach { item ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .selectable(selected = mode == item, onClick = { mode = item }, role = Role.RadioButton)
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RadioButton(selected = mode == item, onClick = null)
-                        Text(if (item == JourneyMode.WAGER) "Пари на 80 дней" else "Свободное путешествие")
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(color = ExpeditionSurface, shape = MaterialTheme.shapes.extraLarge) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "Новая экспедиция v2", Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontFamily = FontFamily.Serif, color = ExpeditionGold,
+                )
+                Text("Старт и финиш в Лондоне", color = ExpeditionMuted, style = MaterialTheme.typography.labelLarge)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Column(Modifier.selectableGroup()) {
+                    JourneyMode.entries.forEach { item ->
+                        val selected = mode == item
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .selectable(selected = selected, onClick = { mode = item }, role = Role.RadioButton)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Text(
+                                if (item == JourneyMode.WAGER) "Пари на 80 дней" else "Свободное путешествие",
+                                color = if (selected) ExpeditionGold else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
                 OutlinedTextField(
+                    modifier = Modifier.fillMaxWidth(),
                     value = strideCentimeters,
                     onValueChange = { strideCentimeters = it },
                     label = { Text("Длина шага, см") },
@@ -582,16 +597,23 @@ internal fun V2StartDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                 )
-                Text("Шаги × выбранная длина дают расчётные километры. После старта длина не меняется.")
-                Text("Пари на 80 дней при текущем балансе трудно завершить вовремя; истечение срока не удаляет путь.")
                 Text(
-                    if (hasActiveV2) "После подтверждения текущая v2-попытка завершится. Её шаги и штампы сохранятся, но история пока недоступна."
-                    else "Данные v1 сохранятся, но после старта v2 переключение назад пока недоступно.",
+                    "Расстояние рассчитывается по шагам и длине шага. После старта изменить её нельзя.",
+                    style = MaterialTheme.typography.bodyMedium, color = ExpeditionMuted,
                 )
-            }
-        },
-        confirmButton = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (mode == JourneyMode.WAGER) {
+                    Text("Пройти маршрут за 80 дней трудно. Если срок истечёт, вы сможете продолжить путь.",
+                        style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text("Путешествуйте в своём темпе без срока.",
+                        style = MaterialTheme.typography.bodyMedium)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Text(
+                    if (hasActiveV2) "После подтверждения текущая экспедиция завершится. Шаги и штампы сохранятся, но история пока недоступна. Новый путь начнётся с нуля."
+                    else "Данные v1 сохранятся, но после старта v2 переключение назад пока недоступно.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Button(
                     onClick = { strideMillimeters?.let { onConfirm(mode, it) } },
                     enabled = strideMillimeters != null,
@@ -599,8 +621,8 @@ internal fun V2StartDialog(
                 ) { Text("Подтвердить старт", textAlign = TextAlign.Center) }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Отмена") }
             }
-        },
-    )
+        }
+    }
 }
 
 private fun km(value: Double): String = String.format(Locale.US, "%.1f", value)

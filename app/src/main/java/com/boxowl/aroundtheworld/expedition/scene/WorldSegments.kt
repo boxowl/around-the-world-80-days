@@ -1125,6 +1125,52 @@ private fun Ctx.seg5Alps(layer: SceneLayer) {
     }
 }
 
+// Draw behind the walking surface so the uneven street masks the feet
+// of the columns and the level railway bed, even at a dip in the road.
+private fun Ctx.turinPortico(turin: Float, port: Float) {
+    val left = sx(turin + 0.05f, SceneLayer.NEAR)
+    val right = sx(turin + 0.5f, SceneLayer.NEAR)
+    val bay = (right - left) / 4f
+    val top = 0.445f * h
+    val spring = top + 0.115f * h
+    val bottom = 0.72f * h
+    val stone = lerp(p.near, p.mid, 0.45f)
+    val trim = lerp(stone, p.light, 0.20f + 0.19f * p.lightAlpha)
+    val arches = Path().apply {
+        moveTo(left, top)
+        lineTo(left, bottom)
+        repeat(4) { i ->
+            val x = left + (i + 0.5f) * bay
+            val radius = 0.38f * bay
+            lineTo(x - radius, bottom)
+            lineTo(x - radius, spring)
+            cubicTo(x - radius, spring - 1.4f * radius, x + radius, spring - 1.4f * radius,
+                x + radius, spring)
+            lineTo(x + radius, bottom)
+        }
+        lineTo(right, bottom)
+        lineTo(right, top)
+        close()
+    }
+    d.drawPath(arches, stone)
+    d.drawLine(trim, Offset(left - 0.01f * h, top), Offset(right + 0.01f * h, top), 0.012f * h)
+    d.drawLine(p.near, Offset(left, top + h * 0.04f), Offset(right, top + h * 0.04f), 0.009f * h)
+    repeat(4) { i ->
+        val x = left + (i + 0.5f) * bay
+        d.drawCircle(trim, 0.009f * h, Offset(x, top + 0.021f * h))
+        d.drawLine(p.near, Offset(x, spring - 0.045f * h), Offset(x, spring), 0.004f * h)
+        d.drawCircle(p.near, 0.012f * h, Offset(x, spring))
+        d.glow(x, spring, 0.008f * h, p, 1f)
+    }
+
+    val start = sx(turin + 0.6f, SceneLayer.NEAR)
+    val end = sx(port + 0.2f, SceneLayer.NEAR)
+    val base = gy(turin + 0.9f)
+    val earth = lerp(p.near, p.mid, 0.32f)
+    d.drawRect(earth, Offset(start, base - 1f), Size(end - start, bottom - base + 1f))
+    d.embankment(start, end, base, 0.07f * h, earth, p.near)
+}
+
 private fun Ctx.seg6Turin(layer: SceneLayer) {
     val a6 = anchor(6)
     val a7 = anchor(7)
@@ -1147,10 +1193,13 @@ private fun Ctx.seg6Turin(layer: SceneLayer) {
             d.cypress(sx(a6 + 1.2f, layer), 0.668f * h, 0.14f * h, mid, seed = a6 + 1.2f)
         }
         SceneLayer.NEAR -> {
+            if (pairedTravellers) turinPortico(a6, a7)
             groundStrip(a6 - 0.1f, a7 + 0.1f, near)
-            d.arcade(sx(a6 + 0.05f, layer), sx(a6 + 0.5f, layer), gy(a6 + 0.28f), 0.13f * h, near)
-            d.embankment(sx(a6 + 0.6f, layer), sx(a7 + 0.2f, layer), gy(a6 + 0.9f), 0.07f * h,
-                lerp(near, mid, 0.25f), near)
+            if (!pairedTravellers) {
+                d.arcade(sx(a6 + 0.05f, layer), sx(a6 + 0.5f, layer), gy(a6 + 0.28f), 0.13f * h, near)
+                d.embankment(sx(a6 + 0.6f, layer), sx(a7 + 0.2f, layer), gy(a6 + 0.9f), 0.07f * h,
+                    lerp(near, mid, 0.25f), near)
+            }
             d.cypress(sx(a6 + 0.85f, layer), gy(a6 + 0.85f), 0.18f * h, near, seed = a6 + 0.85f)
         }
     }
@@ -1226,7 +1275,8 @@ private fun Ctx.seg7Brindisi(layer: SceneLayer) {
             waterFrontW(rampStart - 0.15f, a8 + 0.02f, 0.70f, lerp(p.skyBottom, near, 0.45f))
             // Stone quay, flat to the gangway foot.
             val quayEnd = if (pairedTravellers) rampStart else rampStart - 0.08f
-            groundStrip(a7 - 0.1f, quayEnd, lerp(near, mid, 0.12f))
+            val quayStone = if (pairedTravellers) near else lerp(near, mid, 0.12f)
+            groundStrip(a7 - 0.1f, quayEnd, quayStone)
             edgeLine(a7 - 0.1f, quayEnd, lerp(near, p.light, 0.3f),
                 0.3f * p.lightAlpha.coerceAtLeast(0.2f))
             // The gangway itself: planks on piles, meeting the deck at a8.

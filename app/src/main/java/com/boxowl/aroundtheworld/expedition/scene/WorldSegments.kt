@@ -932,6 +932,51 @@ private fun Ctx.seg3Calais(layer: SceneLayer) {
     }
 }
 
+private fun Ctx.parisArch(wx: Float) {
+    val cx = sx(wx, SceneLayer.NEAR)
+    val ground = gy(wx)
+    val stone = lerp(p.near, p.mid, 0.48f)
+    val trim = lerp(lerp(stone, p.skyBottom, 0.24f), p.light, 0.22f * p.lightAlpha)
+    val relief = lerp(stone, p.light, 0.24f + 0.18f * p.lightAlpha)
+    fun block(x: Float, y: Float, width: Float, height: Float, color: Color) {
+        d.drawRect(color, Offset(cx + (x - width / 2) * h, ground - y * h), Size(width * h, height * h))
+    }
+
+    // A single contour leaves the street and skyline visible through the vault.
+    val vault = Path().apply {
+        moveTo(cx - 0.17f * h, ground + 0.02f * h)
+        lineTo(cx - 0.17f * h, ground - 0.32f * h)
+        lineTo(cx + 0.17f * h, ground - 0.32f * h)
+        lineTo(cx + 0.17f * h, ground + 0.02f * h)
+        lineTo(cx + 0.088f * h, ground + 0.02f * h)
+        lineTo(cx + 0.088f * h, ground - 0.15f * h)
+        cubicTo(cx + 0.088f * h, ground - 0.272f * h, cx - 0.088f * h, ground - 0.272f * h,
+            cx - 0.088f * h, ground - 0.15f * h)
+        lineTo(cx - 0.088f * h, ground + 0.02f * h)
+        close()
+    }
+    d.drawPath(vault, stone)
+    block(0f, 0.36f, 0.334f, 0.05f, stone)
+    block(0f, 0.36f, 0.35f, 0.008f, trim)
+    block(0f, 0.319f, 0.37f, 0.014f, p.near)
+    block(0f, 0.322f, 0.37f, 0.006f, trim)
+    block(0f, 0.28f, 0.35f, 0.007f, trim)
+    for (i in -5..5) block(i * 0.029f, 0.347f, 0.018f, 0.018f, p.near)
+    for (side in listOf(-1f, 1f)) {
+        val x = side * 0.129f
+        block(x, 0.159f, 0.093f, 0.01f, trim)
+        block(x, 0.14f, 0.055f, 0.092f, p.near)
+        block(x, 0.036f, 0.091f, 0.038f, p.near)
+        block(x, 0.041f, 0.091f, 0.007f, trim)
+        val center = Offset(cx + x * h, ground - 0.105f * h)
+        d.drawArc(relief, -52f, 284f, useCenter = false,
+            topLeft = center - Offset(0.018f * h, 0.02f * h), size = Size(0.036f * h, 0.04f * h),
+            style = Stroke(width = 0.005f * h))
+        d.drawCircle(relief, 0.007f * h, center)
+        block(x, 0.072f, 0.032f, 0.005f, relief)
+    }
+}
+
 private fun Ctx.seg4Paris(layer: SceneLayer) {
     val a4 = anchor(4)
     val a5 = anchor(5)
@@ -940,19 +985,34 @@ private fun Ctx.seg4Paris(layer: SceneLayer) {
     val near = p.near
     when (layer) {
         SceneLayer.FAR -> {
+            if (pairedTravellers) {
+                val left = sx(a4 - 0.4f, layer)
+                val right = sx(a5 + 0.4f, layer)
+                d.drawRect(far, Offset(left, 0.648f * h), Size(right - left, 0.072f * h))
+            }
             roofsW(layer, a4 - 0.4f, a5 + 0.4f, 0.65f, 0.12f, far, seed = 17, chimneys = true, taperEnd = true)
             d.dome(sx(a4 + 0.3f, layer), 0.65f * h, 0.11f * h, far)
             d.spire(sx(a4 + 0.7f, layer), 0.65f * h, 0.28f * h, far)
         }
         SceneLayer.MID -> {
+            if (pairedTravellers) {
+                val left = sx(a4 - 0.2f, layer)
+                val right = sx(a5 + 0.1f, layer)
+                d.drawRect(mid, Offset(left, 0.665f * h), Size(right - left, 0.055f * h))
+            }
             roofsW(layer, a4 - 0.2f, a5 + 0.1f, 0.668f, 0.16f, mid, seed = 23, chimneys = true, taperEnd = true)
             windowsW(layer, a4 - 0.15f, a5, 0.57f, 0.655f, seed = 8)
         }
         SceneLayer.NEAR -> {
             groundStrip(a4 - 0.1f, a5 + 0.05f, near)
-            d.bigArch(sx(a4 + 0.15f, layer), gy(a4 + 0.15f), 0.35f * h, 0.22f * h, near)
+            if (pairedTravellers) {
+                parisArch(a4 + 0.15f)
+            } else {
+                d.bigArch(sx(a4 + 0.15f, layer), gy(a4 + 0.15f), 0.35f * h, 0.22f * h, near)
+            }
             d.train(sx(a4 + 0.55f, layer), gy(a4 + 0.55f), 0.2f, near, p, 1f)
-            d.lamppost(sx(a4 + 0.02f, layer), gy(a4 + 0.02f), 0.2f * h, near, p, 1f)
+            val lamp = if (pairedTravellers) a4 - 0.075f else a4 + 0.02f
+            d.lamppost(sx(lamp, layer), gy(lamp), 0.2f * h, near, p, 1f)
             d.lamppost(sx(a4 + 1.0f, layer), gy(a4 + 1.0f), 0.19f * h, near, p, 1f)
             d.tree(sx(a5 - 0.12f, layer), gy(a5 - 0.12f), 0.13f * h, near, seed = a5 - 0.12f)
         }

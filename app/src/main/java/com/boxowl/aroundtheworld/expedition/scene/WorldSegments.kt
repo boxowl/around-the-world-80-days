@@ -30,6 +30,8 @@ import com.boxowl.aroundtheworld.expedition.smoke
 import com.boxowl.aroundtheworld.expedition.spire
 import com.boxowl.aroundtheworld.expedition.train
 import com.boxowl.aroundtheworld.expedition.tunnel
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
 
@@ -47,6 +49,7 @@ private class Ctx(
     val cam: Float,
     val viewW: Float,
     val p: ScenePalette,
+    val pairedTravellers: Boolean,
 ) {
     val h: Float = d.size.height
     fun sx(wx: Float, layer: SceneLayer): Float =
@@ -616,6 +619,48 @@ private fun Ctx.cloudsW(layer: SceneLayer, x0: Float, x1: Float, color: Color) {
 
 // --- Segments ---------------------------------------------------------------
 
+private fun Ctx.londonPlatform(origin: Float) {
+    val x = sx(origin, SceneLayer.NEAR)
+    // Include the smoke drifting beyond the end of the canopy.
+    if (x + 0.1f * h < 0f) return
+    val ground = gy(origin)
+    fun at(dx: Float, up: Float) = Offset(x + dx * h, ground - up * h)
+    val iron = p.near
+    val trim = lerp(iron, p.light, 0.38f)
+    val engine = origin - 0.315f
+    d.train(sx(engine, SceneLayer.NEAR), gy(engine), 0.18f, iron, p, 1f)
+
+    // Riveted canopy above the engine. Its clock is a painted station landmark.
+    d.drawLine(iron, at(-0.43f, 0f), at(-0.43f, 0.44f), h * 0.019f)
+    d.drawLine(iron, at(-0.43f, 0.26f), at(-0.28f, 0.405f), h * 0.009f)
+    d.drawLine(iron, at(-0.56f, 0.465f), at(-0.045f, 0.465f), h * 0.023f)
+    d.drawLine(iron, at(-0.56f, 0.405f), at(-0.045f, 0.405f), h * 0.012f)
+    for (i in 0 until 10) {
+        val left = -0.55f + i * 0.05f
+        val up = if (i % 2 == 0) 0.405f else 0.465f
+        d.drawLine(iron, at(left, up), at(left + 0.05f, 0.87f - up), h * 0.006f)
+    }
+    val clock = at(-0.12f, 0.315f)
+    d.drawLine(iron, at(-0.12f, 0.41f), clock, h * 0.009f)
+    d.drawCircle(iron, h * 0.057f, clock)
+    d.drawCircle(p.light, h * 0.046f, clock)
+    for (hour in 0 until 12) {
+        val angle = hour * PI / 6
+        val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+        val inner = if (hour % 3 == 0) 0.034f else 0.039f
+        d.drawLine(iron, clock + direction * (inner * h), clock + direction * (0.043f * h), 0.003f * h)
+    }
+    d.drawLine(iron, clock, at(-0.14f, 0.327f), h * 0.006f, StrokeCap.Round)
+    d.drawLine(iron, clock, at(-0.12f, 0.349f), h * 0.005f, StrokeCap.Round)
+    d.drawCircle(iron, h * 0.005f, clock)
+
+    // Brass rims and connecting rod on the three driving wheels.
+    val axle = Offset(sx(engine, SceneLayer.NEAR), gy(engine) - 0.0198f * h)
+    fun hub(i: Int) = axle + Offset((0.02f + 0.36f * i) * 0.18f * h, 0f)
+    for (i in 0..2) d.drawCircle(trim, h * 0.015f, hub(i), style = Stroke(h * 0.003f))
+    d.drawLine(trim, hub(0), hub(2), h * 0.004f, StrokeCap.Round)
+}
+
 private fun Ctx.seg0London(layer: SceneLayer) {
     val a0 = anchor(0)
     val a1 = anchor(1)
@@ -638,9 +683,14 @@ private fun Ctx.seg0London(layer: SceneLayer) {
             groundStrip(a0 - 0.6f, a1 + 0.05f, near)
             // Platform edge catching the lamplight.
             edgeLine(a0 - 0.6f, a0 + 1.0f, lerp(near, p.light, 0.35f), 0.35f * p.lightAlpha.coerceAtLeast(0.25f))
-            d.train(sx(a0 - 0.15f, layer), gy(a0 - 0.15f), 0.26f, near, p, 1f)
-            d.lamppost(sx(a0 - 0.35f, layer), gy(a0 - 0.35f), 0.26f * h, near, p, 1f)
-            d.lamppost(sx(a0 + 0.3f, layer), gy(a0 + 0.3f), 0.21f * h, near, p, 1f)
+            if (pairedTravellers) {
+                londonPlatform(a0)
+            } else {
+                d.train(sx(a0 - 0.15f, layer), gy(a0 - 0.15f), 0.26f, near, p, 1f)
+                d.lamppost(sx(a0 - 0.35f, layer), gy(a0 - 0.35f), 0.26f * h, near, p, 1f)
+            }
+            val firstLamp = a0 + if (pairedTravellers) 0.45f else 0.3f
+            d.lamppost(sx(firstLamp, layer), gy(firstLamp), 0.21f * h, near, p, 1f)
             d.lamppost(sx(a0 + 0.85f, layer), gy(a0 + 0.85f), 0.19f * h, near, p, 1f)
             d.tree(sx(a1 - 0.2f, layer), gy(a1 - 0.2f), 0.12f * h, near, seed = a1 - 0.2f)
         }
@@ -1038,8 +1088,9 @@ internal fun DrawScope.drawWorldSegments(
     cameraX: Float,
     viewWidth: Float,
     palette: ScenePalette,
+    pairedTravellers: Boolean = false,
 ) {
-    val ctx = Ctx(this, layout, cameraX, viewWidth, palette)
+    val ctx = Ctx(this, layout, cameraX, viewWidth, palette, pairedTravellers)
     val range = visibleWorldRange(cameraX, viewWidth)
     val first = floor((range.start - WORLD_MARGIN_START) / SEGMENT_LENGTH).toInt()
         .coerceIn(0, layout.stopCount - 1)

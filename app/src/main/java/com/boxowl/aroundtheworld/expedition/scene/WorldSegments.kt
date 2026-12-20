@@ -866,6 +866,57 @@ private fun Ctx.seg4Paris(layer: SceneLayer) {
     }
 }
 
+// Both snow edges follow the same straight slopes as the rock below.
+// Draw successive overlapping faces from the distant pass to the nearer spurs.
+private fun Ctx.alpineRange(start: Float, end: Float, snow: Color) {
+    val left = sx(start, SceneLayer.FAR)
+    val span = sx(end, SceneLayer.FAR) - left
+    val base = 0.69f * h
+
+    fun summit(position: Float, height: Float, west: Float, east: Float, rock: Color) {
+        val x = left + span * position
+        val rise = h * height
+        val y = base - rise
+        val l = west * span
+        val r = east * span
+        val face = Path().apply {
+            moveTo(x - l, base)
+            lineTo(x, y)
+            lineTo(x + r, base)
+            close()
+        }
+        d.drawPath(face, rock)
+        val cap = Path().apply {
+            moveTo(x - l * 0.35f, y + rise * 0.35f)
+            lineTo(x, y)
+            lineTo(x + r * 0.28f, y + rise * 0.28f)
+            lineTo(x + r * 0.14f, y + rise * 0.22f)
+            lineTo(x + r * 0.10f, y + rise * 0.38f)
+            lineTo(x - l * 0.04f, y + rise * 0.18f)
+            lineTo(x - l * 0.16f, y + rise * 0.29f)
+            lineTo(x - l * 0.18f, y + rise * 0.23f)
+            close()
+        }
+        d.drawPath(cap, snow)
+        val shadow = Path().apply {
+            moveTo(x, y)
+            lineTo(x + r, base)
+            lineTo(x + r * 0.23f, base)
+            lineTo(x + r * 0.04f, y + rise * 0.48f)
+            lineTo(x + r * 0.12f, y + rise * 0.54f)
+            close()
+        }
+        d.drawPath(shadow, p.mid, alpha = 0.45f)
+    }
+
+    val distant = lerp(p.far, p.skyBottom, 0.3f)
+    summit(0.25f, 0.29f, 0.25f, 0.27f, distant)
+    summit(0.61f, 0.34f, 0.34f, 0.29f, distant)
+    summit(0.87f, 0.23f, 0.21f, 0.13f, distant)
+    summit(0.43f, 0.37f, 0.31f, 0.25f, p.far)
+    summit(0.72f, 0.27f, 0.22f, 0.25f, p.far)
+}
+
 private fun Ctx.seg5Alps(layer: SceneLayer) {
     val a5 = anchor(5)
     val a6 = anchor(6)
@@ -873,8 +924,14 @@ private fun Ctx.seg5Alps(layer: SceneLayer) {
     val mid = p.mid
     val near = p.near
     when (layer) {
-        SceneLayer.FAR -> peaksW(layer, a5 - 0.6f, a6 + 0.8f, 0.66f, 0.34f, 3.7, far,
-            lerp(lerp(far, Color.White, 0.75f), far, p.starAlpha * 0.7f))
+        SceneLayer.FAR -> {
+            val snow = lerp(lerp(far, Color.White, 0.75f), far, p.starAlpha * 0.7f)
+            if (pairedTravellers) {
+                alpineRange(a5 - 0.6f, a6 + 0.8f, snow)
+            } else {
+                peaksW(layer, a5 - 0.6f, a6 + 0.8f, 0.66f, 0.34f, 3.7, far, snow)
+            }
+        }
         SceneLayer.MID -> {
             humpsW(layer, a5 - 0.3f, a6 + 0.4f, 0.68f, 0.2f, 7.3, mid)
             d.fir(sx(a5 + 0.2f, layer), 0.676f * h, 0.13f * h, mid, seed = a5 + 0.2f)

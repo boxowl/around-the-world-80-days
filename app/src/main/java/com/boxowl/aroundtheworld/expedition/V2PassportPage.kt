@@ -14,6 +14,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.text
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -60,6 +64,10 @@ internal fun V2PassportPage(
     openMap: (StampId) -> Unit,
 ) {
     val largeText = LocalDensity.current.fontScale >= 1.5f
+    val measurer = rememberTextMeasurer()
+    val nameStyle = MaterialTheme.typography.titleLarge.copy(
+        fontFamily = FontFamily.Serif, lineBreak = LineBreak.Heading,
+    )
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Паспорт экспедиции", fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
             style = MaterialTheme.typography.headlineMedium)
@@ -103,9 +111,10 @@ internal fun V2PassportPage(
                 if (index > 0) Box(Modifier.fillMaxWidth().height(2.dp))
                 val granted = stamp in passport.granted
                 val name = stampName(stamp)
+                val visibleName = name.replace("-", "-\u200B").replace(" · ", "\u00A0·\u00A0")
                 val details: @Composable () -> Unit = {
-                    Text(name, style = MaterialTheme.typography.titleLarge,
-                        fontFamily = FontFamily.Serif, color = paperInk)
+                    Text(visibleName, Modifier.clearAndSetSemantics { text = AnnotatedString(name) },
+                        style = nameStyle, textAlign = TextAlign.Center, color = paperInk)
                     Text(
                         if (granted) passport.granted[stamp]?.let(format::format) ?: "дата неизвестна"
                         else "впереди",
@@ -116,19 +125,27 @@ internal fun V2PassportPage(
                         modifier = Modifier.semantics {
                             stateDescription = if (granted) "Штамп получен" else "Штамп впереди"
                         },
-                    ) { Text("На карте: $name", color = linkInk, textAlign = TextAlign.Center) }
-                }
-                val paper = Modifier.fillMaxWidth().paper(index == 0).padding(14.dp)
-                if (largeText) {
-                    Column(paper, horizontalAlignment = Alignment.CenterHorizontally) {
-                        CitySeal(stamp, granted) { openMap(stamp) }
-                        details()
+                    ) {
+                        Text("На карте: $visibleName",
+                            Modifier.clearAndSetSemantics { text = AnnotatedString("На карте: $name") },
+                            color = linkInk, textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading))
                     }
-                } else {
-                    Row(paper, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        CitySeal(stamp, granted) { openMap(stamp) }
-                        Column(Modifier.weight(1f)) { details() }
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth().paper(index == 0).padding(14.dp)) {
+                    // A long city name needs room beside the 80 dp seal and 12 dp gutter.
+                    val room = constraints.maxWidth - with(LocalDensity.current) { 92.dp.roundToPx() }
+                    if (largeText || measurer.measure(name, style = nameStyle).size.width > room) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            CitySeal(stamp, granted) { openMap(stamp) }
+                            details()
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            CitySeal(stamp, granted) { openMap(stamp) }
+                            Column(Modifier.weight(1f)) { details() }
+                        }
                     }
                 }
             }

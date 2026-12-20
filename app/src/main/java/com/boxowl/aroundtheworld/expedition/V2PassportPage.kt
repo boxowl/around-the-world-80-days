@@ -12,7 +12,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import kotlinx.coroutines.launch
+import kotlin.random.Random
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.boxowl.aroundtheworld.ExpeditionGold
 import com.boxowl.aroundtheworld.ExpeditionMuted
-import com.boxowl.aroundtheworld.ExpeditionSurface
 import com.boxowl.aroundtheworld.expedition.passport.PassportSnapshot
 import com.boxowl.aroundtheworld.expedition.passport.StampId
 import java.time.format.DateTimeFormatter
@@ -45,48 +59,107 @@ internal fun V2PassportPage(
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Паспорт экспедиции", fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
             style = MaterialTheme.typography.headlineMedium)
-        Text("Получено штампов: ${passport.granted.size} из ${StampId.entries.size}",
+        Text("Получено штампов: ${passport.granted.size}\u00a0из\u00a0${StampId.entries.size}",
             color = ExpeditionGold, textAlign = TextAlign.Center)
-        Text("Штампы этой попытки сохраняются после корректировок шагов.",
-            Modifier.padding(top = 8.dp), color = ExpeditionMuted, textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium)
     }
-    StampId.entries.forEach { stamp ->
-        key(stamp) {
-            val granted = stamp in passport.granted
-            val status = if (granted) "Штамп получен" else "Штамп впереди"
-            val name = stampName(stamp)
-            val details: @Composable () -> Unit = {
-                Text(name, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif)
-                Text(if (granted) passport.granted[stamp]?.let(format::format) ?: "дата неизвестна"
-                    else "впереди", color = if (granted) ExpeditionGold else ExpeditionMuted)
-                TextButton(
-                    onClick = { openMap(stamp) },
-                    modifier = Modifier.semantics { stateDescription = status },
-                ) { Text("На карте: $name") }
-            }
-            val paper = Modifier.fillMaxWidth().background(ExpeditionSurface).padding(12.dp)
-            if (largeText) {
-                Column(paper, horizontalAlignment = Alignment.CenterHorizontally) {
-                    CitySeal(stamp, granted)
-                    details()
+    val spreads = remember { StampId.entries.chunked(2) }
+    val pager = rememberPagerState(pageCount = { spreads.size })
+    val scope = rememberCoroutineScope()
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val page = pager.currentPage
+        TextButton(
+            enabled = page > 0,
+            onClick = { scope.launch { pager.animateScrollToPage(page - 1) } },
+            modifier = Modifier.semantics { contentDescription = "Предыдущий разворот" },
+        ) { Text("←", style = MaterialTheme.typography.titleLarge) }
+        Text(
+            "Разворот ${page + 1}\u00a0из\u00a0${spreads.size}",
+            Modifier.weight(1f).semantics { heading() },
+            textAlign = TextAlign.Center, color = ExpeditionGold,
+        )
+        TextButton(
+            enabled = page < spreads.lastIndex,
+            onClick = { scope.launch { pager.animateScrollToPage(page + 1) } },
+            modifier = Modifier.semantics { contentDescription = "Следующий разворот" },
+        ) { Text("→", style = MaterialTheme.typography.titleLarge) }
+    }
+    HorizontalPager(
+        state = pager, modifier = Modifier.fillMaxWidth(), pageSpacing = 16.dp,
+        verticalAlignment = Alignment.Top,
+    ) { page ->
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF653D29)).padding(4.dp),
+        ) {
+            spreads[page].forEachIndexed { index, stamp ->
+                if (index > 0) Box(Modifier.fillMaxWidth().height(2.dp))
+                val granted = stamp in passport.granted
+                val name = stampName(stamp)
+                val details: @Composable () -> Unit = {
+                    Text(name, style = MaterialTheme.typography.titleLarge,
+                        fontFamily = FontFamily.Serif, color = paperInk)
+                    Text(
+                        if (granted) passport.granted[stamp]?.let(format::format) ?: "дата неизвестна"
+                        else "впереди",
+                        color = if (granted) stampInk else paperInk,
+                    )
+                    TextButton(
+                        onClick = { openMap(stamp) },
+                        modifier = Modifier.semantics {
+                            stateDescription = if (granted) "Штамп получен" else "Штамп впереди"
+                        },
+                    ) { Text("На карте: $name", color = linkInk, textAlign = TextAlign.Center) }
                 }
-            } else {
-                Row(paper, horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    CitySeal(stamp, granted)
-                    Column(Modifier.weight(1f)) { details() }
+                val paper = Modifier.fillMaxWidth().paper(index == 0).padding(14.dp)
+                if (largeText) {
+                    Column(paper, horizontalAlignment = Alignment.CenterHorizontally) {
+                        CitySeal(stamp, granted) { openMap(stamp) }
+                        details()
+                    }
+                } else {
+                    Row(paper, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        CitySeal(stamp, granted) { openMap(stamp) }
+                        Column(Modifier.weight(1f)) { details() }
+                    }
                 }
             }
         }
     }
+    Text("Штампы этой попытки сохраняются после корректировок шагов.",
+        Modifier.fillMaxWidth(), color = ExpeditionMuted, textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyMedium)
+}
+
+private val paperInk = Color(0xFF423727)
+private val stampInk = Color(0xFF963922)
+private val linkInk = Color(0xFF164953)
+
+private fun Modifier.paper(top: Boolean) = clip(RoundedCornerShape(8.dp)).drawWithCache {
+    val shades = listOf(Color(0xFFFAEFD2), Color(0xFFF4E2BC), Color(0xFFD4B68C))
+    val wash = Brush.verticalGradient(if (top) shades else shades.reversed())
+    val grain = Random(if (top) 80 else 81)
+    val fibers = List(280) { Offset(size.width * grain.nextFloat(), size.height * grain.nextFloat()) }
+    val edge = 5.dp.toPx()
+    onDrawBehind {
+        drawRect(wash)
+        fibers.forEach { drawLine(paperInk.copy(alpha = 0.06f), it, it + Offset(edge, 1f)) }
+        drawRect(paperInk.copy(alpha = 0.3f), Offset(edge, edge),
+            androidx.compose.ui.geometry.Size(size.width - 2 * edge, size.height - 2 * edge),
+            style = Stroke(1.dp.toPx()))
+    }
 }
 
 @Composable
-private fun CitySeal(stamp: StampId, granted: Boolean) {
+private fun CitySeal(stamp: StampId, granted: Boolean, onOpen: () -> Unit) {
     val mark = remember(stamp) { PathParser().parsePathString(stamp.drawing()).toPath() }
-    val ink = if (granted) ExpeditionGold else ExpeditionMuted.copy(alpha = 0.6f)
-    Canvas(Modifier.size(80.dp)) {
+    val ink = if (granted) stampInk else paperInk.copy(alpha = 0.62f)
+    // The adjacent named button exposes the same action to accessibility services.
+    Canvas(Modifier.size(80.dp).clearAndSetSemantics {}.clickable(onClick = onOpen)) {
         scale(size.minDimension / 100f, pivot = Offset.Zero) {
             val center = Offset(50f, 50f)
             drawCircle(ink, 47f, center, style = Stroke(if (granted) 3f else 1.5f))

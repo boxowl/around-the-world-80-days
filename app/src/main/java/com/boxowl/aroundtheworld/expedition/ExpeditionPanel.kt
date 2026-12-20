@@ -413,7 +413,9 @@ private fun WelcomeScene(onV2Start: () -> Unit) {
             SeamlessJourneyCanvas(
                 targetPosition = 0f,
                 description = "Лондон. Путешественник на вокзале перед отправлением.",
-                time = LocalTime.of(18, 30),
+                time = LocalTime.NOON,
+                // Fixed twilight illustration before any journey distance exists.
+                distanceDarkness = 0.78f,
                 modifier = Modifier.fillMaxSize(),
             )
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(

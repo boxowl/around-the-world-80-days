@@ -210,6 +210,7 @@ internal fun SeamlessJourneyCanvas(
     browseEnabled: Boolean = false,
     distanceDarkness: Float? = null,
     darknessAtPosition: ((Float) -> Float)? = null,
+    showPassepartout: Boolean = false,
     overlay: (@Composable BoxScope.(browsing: Boolean, returnToPresent: () -> Unit) -> Unit)? = null,
 ) {
     val resolver = LocalContext.current.contentResolver
@@ -481,15 +482,28 @@ internal fun SeamlessJourneyCanvas(
             val heroX = JourneyCamera.screenFraction(heroWorldX, SceneLayer.NEAR, cameraX, viewWidth) * size.width
             val ground = TerrainProfile.groundYAt(layout, heroWorldX) * size.height
             // A pool of lamplight keeps the silhouette legible against dark scenery.
-            if (darkness != null && darkness > 0.5f) {
-                val center = Offset(heroX, ground - size.height * 0.06f)
-                val radius = size.height * 0.145f
+            if (darkness != null && (showPassepartout || darkness > 0.5f)) {
+                val center = Offset(
+                    if (showPassepartout) heroX - size.height * COMPANION_GAP / 2f else heroX,
+                    ground - size.height * 0.06f,
+                )
+                val radius = size.height * (if (showPassepartout) 0.175f else 0.145f)
                 drawCircle(
                     Brush.radialGradient(
                         listOf(palette.light.copy(alpha = 0.44f), palette.light.copy(alpha = 0f)),
                         center, radius,
                     ),
-                    radius, center, alpha = (darkness - 0.5f) * 2f,
+                    radius, center,
+                    alpha = if (showPassepartout) 0.42f + darkness * 0.58f else (darkness - 0.5f) * 2f,
+                )
+            }
+            if (showPassepartout) {
+                val companionX = heroWorldX - COMPANION_GAP
+                val aboard = TerrainProfile.supportAt(layout, companionX) == TerrainProfile.Support.DECK
+                passepartout(
+                    heroX - COMPANION_GAP * size.height,
+                    TerrainProfile.groundYAt(layout, companionX) * size.height,
+                    palette, walkPhase.floatValue, if (aboard) 0f else gait.floatValue,
                 )
             }
             hero(

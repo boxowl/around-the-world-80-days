@@ -652,6 +652,39 @@ private fun Ctx.cloudsW(layer: SceneLayer, x0: Float, x1: Float, color: Color) {
     }
 }
 
+// One shared sky across segment boundaries. Each bank keeps its position
+// when panning, even as the first visible segment changes.
+private fun Ctx.panoramaClouds() {
+    val tint = lerp(p.skyBottom, Color.White, 0.54f)
+    val opacity = 0.44f - 0.33f * p.starAlpha
+    val spacing = 1.65f
+    val first = floor((cam - JourneyCamera.HERO_FRACTION * viewW / SceneLayer.FAR.parallax) / spacing).toInt() - 1
+    val last = floor((cam + (1f - JourneyCamera.HERO_FRACTION) * viewW / SceneLayer.FAR.parallax) / spacing).toInt()
+    for (i in first..last) {
+        val x = sx((i + 0.14f * hash(73, i, 3.2)) * spacing, SceneLayer.FAR)
+        val y = h * (0.24f + 0.13f * hash(73, i, 5.9))
+        val width = h * (0.20f + 0.13f * hash(73, i, 8.3))
+        val rise = h * (0.028f + 0.045f * hash(73, i, 4.1))
+        val peak = x + width * (0.32f + 0.34f * hash(73, i, 7.7))
+        val bank = Path().apply {
+            moveTo(x, y)
+            quadraticTo(x + width * 0.09f, y - rise * 0.4f, peak - width * 0.14f, y - rise * 0.39f)
+            cubicTo(peak - width * 0.06f, y - rise, peak + width * 0.05f, y - rise,
+                peak + width * 0.13f, y - rise * 0.48f)
+            quadraticTo(peak + width * 0.23f, y - rise * 0.63f, x + width * 0.89f, y - rise * 0.2f)
+            lineTo(x + width, y)
+            quadraticTo(peak, y + rise * 0.12f, x, y)
+            close()
+        }
+        d.drawPath(bank, Brush.verticalGradient(
+            listOf(tint, tint.copy(alpha = 0.25f)), startY = y - rise, endY = y,
+        ), alpha = opacity)
+        d.drawLine(tint, Offset(x + width * 0.18f, y + rise * 0.18f),
+            Offset(peak + width * 0.06f, y + rise * 0.18f),
+            strokeWidth = h * 0.004f, cap = StrokeCap.Round, alpha = opacity * 0.6f)
+    }
+}
+
 // --- Segments ---------------------------------------------------------------
 
 private fun Ctx.londonPlatform(origin: Float) {
@@ -729,7 +762,7 @@ private fun Ctx.seg0London(layer: SceneLayer) {
     val near = p.near
     when (layer) {
         SceneLayer.FAR -> {
-            cloudsW(layer, a0 - 2.2f, a1 + 1.6f, lerp(p.skyBottom, Color.White, 0.35f))
+            if (!pairedTravellers) cloudsW(layer, a0 - 2.2f, a1 + 1.6f, lerp(p.skyBottom, Color.White, 0.35f))
             roofsW(layer, a0 - 3.2f, a1 + 0.4f, 0.64f, 0.14f, far, seed = 3, chimneys = true, taperEnd = true)
             d.spire(sx(a0 - 0.7f, layer), 0.64f * h, 0.32f * h, far)
             d.clockTower(sx(a0 + 0.42f, layer), 0.64f * h, 0.26f * h, far, p, 1f)
@@ -765,7 +798,7 @@ private fun Ctx.seg1Departure(layer: SceneLayer) {
     val near = p.near
     when (layer) {
         SceneLayer.FAR -> {
-            cloudsW(layer, a1 - 0.6f, a2 + 1.4f, lerp(p.skyBottom, Color.White, 0.35f))
+            if (!pairedTravellers) cloudsW(layer, a1 - 0.6f, a2 + 1.4f, lerp(p.skyBottom, Color.White, 0.35f))
             humpsW(layer, a1 - 0.5f, a2 + 0.7f, 0.66f, 0.10f, 2.7, far)
             roofsW(layer, a1 - 0.3f, a1 + 0.6f, 0.65f, 0.07f, far, seed = 5, chimneys = false, sparse = true)
         }
@@ -840,7 +873,7 @@ private fun Ctx.seg2Dover(layer: SceneLayer) {
     val near = p.near
     when (layer) {
         SceneLayer.FAR -> {
-            cloudsW(layer, a2 - 0.4f, a3 + 1.2f, lerp(p.skyBottom, Color.White, 0.35f))
+            if (!pairedTravellers) cloudsW(layer, a2 - 0.4f, a3 + 1.2f, lerp(p.skyBottom, Color.White, 0.35f))
             humpsW(layer, a2 - 0.5f, a2 + 0.35f, 0.66f, 0.08f, 8.2, far)
             if (pairedTravellers) {
                 channelCrossing(a2, a3)
@@ -1296,7 +1329,7 @@ private fun Ctx.seg8Mediterranean(layer: SceneLayer) {
     val near = p.near
     when (layer) {
         SceneLayer.FAR -> {
-            cloudsW(layer, a8 - 0.6f, a9 + 0.8f, lerp(p.skyBottom, Color.White, 0.4f))
+            if (!pairedTravellers) cloudsW(layer, a8 - 0.6f, a9 + 0.8f, lerp(p.skyBottom, Color.White, 0.4f))
             // Open sea: butt-jointed with the Brindisi roadstead at a8.
             val bottom = if (pairedTravellers) 0.78f else 1f
             seaW(layer, a8, a9 + 0.3f, 0.52f, bottom, lerp(p.skyBottom, far, 0.5f),
@@ -1453,6 +1486,7 @@ internal fun DrawScope.drawWorldSegments(
         .coerceIn(0, layout.stopCount - 1)
     val last = floor((range.endInclusive - WORLD_MARGIN_START) / SEGMENT_LENGTH).toInt()
         .coerceIn(0, layout.stopCount - 1)
+    if (pairedTravellers) ctx.panoramaClouds()
     for (layer in SceneLayer.entries) {
         for (segment in first..last) {
             drawSegment(ctx, segment, layer)

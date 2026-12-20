@@ -1,6 +1,9 @@
 package com.boxowl.aroundtheworld.expedition.scene
 
 import android.provider.Settings
+import androidx.compose.ui.geometry.Offset
+import com.boxowl.aroundtheworld.expedition.lerp
+import com.boxowl.aroundtheworld.expedition.phasePalette
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -203,6 +206,7 @@ internal fun SeamlessJourneyCanvas(
     time: LocalTime,
     modifier: Modifier = Modifier,
     browseEnabled: Boolean = false,
+    distanceDarkness: Float? = null,
 ) {
     val resolver = LocalContext.current.contentResolver
     val reducedMotion = remember {
@@ -432,11 +436,20 @@ internal fun SeamlessJourneyCanvas(
             val heroWorldX = layout.worldXAt(position.floatValue)
             val cameraX = JourneyCamera.cameraXFor(heroWorldX, layout, viewWidth)
             val mood = sceneMoodAt(layout, heroWorldX)
-            val palette = paletteFor(time).adjusted(mood.haze, mood.warmth)
+            val lighting = distanceDarkness?.let { dark ->
+                val twilight = phasePalette(DayPhase.SUNSET)
+                if (dark < 0.5f) lerp(phasePalette(DayPhase.DAY), twilight, dark * 2f)
+                else lerp(twilight, phasePalette(DayPhase.NIGHT), dark * 2f - 1f)
+            } ?: paletteFor(time)
+            val palette = lighting.adjusted(mood.haze, mood.warmth)
             sky(palette)
             stars(palette.starAlpha)
-            val phase = dayPhaseAt(time)
-            celestial(palette, celestialPosition(time, phase), moon = phase == DayPhase.NIGHT)
+            if (distanceDarkness == null) {
+                val phase = dayPhaseAt(time)
+                celestial(palette, celestialPosition(time, phase), moon = phase == DayPhase.NIGHT)
+            } else {
+                celestial(palette, Offset(0.72f, 0.26f), moon = distanceDarkness > 0.5f)
+            }
             drawWorldSegments(layout, cameraX, viewWidth, palette)
             hero(
                 JourneyCamera.screenFraction(heroWorldX, SceneLayer.NEAR, cameraX, viewWidth) * size.width,

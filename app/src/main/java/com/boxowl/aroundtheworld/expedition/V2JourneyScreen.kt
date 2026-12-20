@@ -63,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -155,6 +156,7 @@ internal fun V2JourneyScreen(
     val largeText = LocalDensity.current.fontScale >= 1.5f
     val narrow = LocalConfiguration.current.screenWidthDp < 360
 
+    val passportState = key(row.id) { rememberSaveableStateHolder() }
     val pageScroll = key(page) { rememberScrollState() }
     Column(Modifier.fillMaxSize().background(ExpeditionBackground)) {
         Column(
@@ -367,9 +369,11 @@ internal fun V2JourneyScreen(
                         )
                     }
                 }
-                "passport" -> V2PassportPage(snapshot.passport, format) { stamp ->
-                    selectStop(V2MapNarrative.occurrenceIdFor(stamp))
-                    page = "map"
+                "passport" -> passportState.SaveableStateProvider(row.id) {
+                    V2PassportPage(snapshot.passport, format) { stamp ->
+                        selectStop(V2MapNarrative.occurrenceIdFor(stamp))
+                        page = "map"
+                    }
                 }
                 else -> {
                     Text("Настройки экспедиции", Modifier.fillMaxWidth().semantics { heading() },

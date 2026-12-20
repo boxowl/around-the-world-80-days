@@ -10,7 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.rotate
+import com.boxowl.aroundtheworld.ExpeditionGold
+import com.boxowl.aroundtheworld.ExpeditionText
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -28,12 +32,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private val paper = Color(0xFFFAF5EE)
-private val ocean = Color(0xFFD8E5F0)
-private val land = Color(0xFFF0C6BF)
-private val coast = Color(0xFF6C649E)
-private val future = Color(0xFF9A9AA5)
-private val hero = Color(0xFFC0392B)
+private val deepSea = Color(0xFF0A2033)
+private val sea = Color(0xFF285267)
+private val land = Color(0xFF98784F)
+private val coast = Color(0xFFEAC98D)
+private val ink = Color(0xFF081523)
+private val hero = Color(0xFFE65439)
 
 private sealed interface CoastState {
     data object Loading : CoastState
@@ -89,29 +93,54 @@ fun V2GlobeMap(displayBookMeters: Long, browsingPast: Boolean, onSelectStop: (St
                 }) {
                     val c = layout.center
                     val r = layout.radius
-                    drawCircle(brush = Brush.radialGradient(0f to paper, 1f to ocean, center = c, radius = r),
-                        radius = r, center = c)
-                    drawCircle(coast.copy(alpha = 0.4f), radius = r, center = c,
-                        style = Stroke(width = 1.dp.toPx()))
-                    drawPath(layout.graticule, coast.copy(alpha = 0.17f),
+                    // The brass scale sits outside the projected globe. All route
+                    // and touch geometry stays in the original coordinate space.
+                    drawCircle(ExpeditionGold.copy(alpha = 0.6f), r * 1.12f, c,
+                        style = Stroke(width = 0.8.dp.toPx()))
+                    repeat(72) { tick ->
+                        rotate(tick * 5f, pivot = c) {
+                            val major = tick % 6 == 0
+                            drawLine(
+                                ExpeditionGold.copy(alpha = if (major) 1f else 0.55f),
+                                Offset(c.x, c.y - r * 1.11f),
+                                Offset(c.x, c.y - r * if (major) 1.035f else 1.075f),
+                                strokeWidth = if (major) 1.6.dp.toPx() else 0.8.dp.toPx(),
+                            )
+                        }
+                    }
+                    drawCircle(Brush.radialGradient(listOf(sea, deepSea), c, r), r, c)
+                    drawPath(layout.graticule, coast.copy(alpha = 0.24f),
                         style = Stroke(width = 0.7.dp.toPx()))
                     drawPath(layout.land, land)
-                    drawPath(layout.coast, coast, style = Stroke(width = 0.9.dp.toPx()))
-                    drawCircle(Color(0xFF071830).copy(alpha = (darkness * 0.72).toFloat()), radius = r, center = c)
-                    drawPath(layout.futureRoute, future,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx()))))
+                    drawPath(layout.coast, coast, style = Stroke(width = 0.8.dp.toPx()))
+                    drawCircle(Brush.radialGradient(
+                        0f to Color.Transparent, 0.7f to Color.Transparent, 1f to ink.copy(alpha = 0.55f),
+                        center = c, radius = r,
+                    ), r, c)
+                    drawCircle(Color(0xFF071830).copy(alpha = (darkness * 0.65).toFloat()), r, c)
+                    drawCircle(coast, r, c, style = Stroke(width = 1.dp.toPx()))
+                    val dashes = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx()))
+                    drawPath(layout.futureRoute, ink, style = Stroke(width = 3.5.dp.toPx(),
+                        cap = StrokeCap.Round, pathEffect = dashes))
+                    drawPath(layout.futureRoute, ExpeditionText, style = Stroke(width = 1.6.dp.toPx(),
+                        cap = StrokeCap.Round, pathEffect = dashes))
+                    // Paint the outline first so adjacent round caps do not cut
+                    // dark gaps into the coloured route at every waypoint.
+                    layout.pastRoute.forEach { (from, to, _) ->
+                        drawLine(ink, from, to, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+                    }
                     layout.pastRoute.forEach { (from, to, mode) ->
                         drawLine(transportColor(mode), from, to, strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
                     }
                     chapterTargets.forEach { target ->
-                        drawCircle(if (bookKm >= target.reachedBookKm) Color(0xFFD9A441) else Color.White,
+                        drawCircle(if (bookKm >= target.reachedBookKm) ExpeditionGold else ExpeditionText,
                             radius = 4.dp.toPx(), center = target.center)
-                        drawCircle(coast, radius = 4.dp.toPx(), center = target.center,
+                        drawCircle(ink, radius = 4.dp.toPx(), center = target.center,
                             style = Stroke(width = 1.dp.toPx()))
                     }
                     layout.hero?.let { point ->
-                        drawCircle(Color.White, radius = 7.dp.toPx(), center = point)
+                        drawCircle(ink, radius = 9.dp.toPx(), center = point)
+                        drawCircle(ExpeditionText, radius = 7.dp.toPx(), center = point)
                         drawCircle(hero, radius = 5.dp.toPx(), center = point)
                     }
                 }

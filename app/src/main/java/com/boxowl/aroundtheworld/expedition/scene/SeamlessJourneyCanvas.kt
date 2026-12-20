@@ -8,6 +8,7 @@ import com.boxowl.aroundtheworld.expedition.phasePalette
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -208,6 +209,8 @@ internal fun SeamlessJourneyCanvas(
     modifier: Modifier = Modifier,
     browseEnabled: Boolean = false,
     distanceDarkness: Float? = null,
+    darknessAtPosition: ((Float) -> Float)? = null,
+    overlay: (@Composable BoxScope.(browsing: Boolean, returnToPresent: () -> Unit) -> Unit)? = null,
 ) {
     val resolver = LocalContext.current.contentResolver
     val reducedMotion = remember {
@@ -223,6 +226,20 @@ internal fun SeamlessJourneyCanvas(
     val scope = rememberCoroutineScope()
     var inertiaJob by remember { mutableStateOf<Job?>(null) }
     var cameraOwner by remember { mutableStateOf(JourneyBrowse.CameraOwner.CHASE) }
+
+    // In v2, reaching the current position must release the stored browse
+    // coordinate, otherwise the next forward sync reopens the past.
+    fun followPresentIfReached() {
+        if (darknessAtPosition != null && JourneyBrowse.chaseMayWrite(cameraOwner) &&
+            !JourneyBrowse.isBrowsing(browse.value, latestTarget)
+        ) {
+            browse.value = null
+        }
+    }
+
+    // A correction can land exactly on the browse coordinate. In that case
+    // the effective target does not change and the chase loop remains asleep.
+    LaunchedEffect(targetPosition) { followPresentIfReached() }
 
     fun moveBrowseTo(target: Float?) {
         inertiaJob?.cancel()
@@ -266,6 +283,7 @@ internal fun SeamlessJourneyCanvas(
             gait.floatValue = 0f
         } finally {
             cameraOwner = JourneyBrowse.ownerOnInertiaEnd(cameraOwner)
+            followPresentIfReached()
         }
     }
 
@@ -354,6 +372,7 @@ internal fun SeamlessJourneyCanvas(
                 onDragEnd = {
                     val startsInertia = !reducedMotion && abs(dragVelocity) > JourneyBrowse.INERTIA_STOP_SPEED
                     cameraOwner = JourneyBrowse.ownerOnDragEnd(startsInertia)
+                    followPresentIfReached()
                     if (startsInertia) {
                         inertiaJob = scope.launch { runBrowseInertia(dragVelocity) }
                     } else {
@@ -363,6 +382,7 @@ internal fun SeamlessJourneyCanvas(
                 },
                 onDragCancel = {
                     cameraOwner = JourneyBrowse.ownerOnGestureCancel()
+                    followPresentIfReached()
                     gait.floatValue = 0f
                     dragVelocity = 0f
                 },
@@ -434,10 +454,16 @@ internal fun SeamlessJourneyCanvas(
                 },
         ) {
             val viewWidth = size.width / size.height
-            val heroWorldX = layout.worldXAt(position.floatValue)
+            // The v2 view cannot show a future position, even on the first
+            // frame after a backward correction or while dragging.
+            val rendered = if (darknessAtPosition != null) {
+                JourneyBrowse.clampBrowse(position.floatValue, latestTarget, maxPosition)
+            } else position.floatValue
+            val heroWorldX = layout.worldXAt(rendered)
             val cameraX = JourneyCamera.cameraXFor(heroWorldX, layout, viewWidth)
             val mood = sceneMoodAt(layout, heroWorldX)
-            val lighting = distanceDarkness?.let { dark ->
+            val darkness = darknessAtPosition?.invoke(rendered) ?: distanceDarkness
+            val lighting = darkness?.let { dark ->
                 val twilight = phasePalette(DayPhase.SUNSET)
                 if (dark < 0.5f) lerp(phasePalette(DayPhase.DAY), twilight, dark * 2f)
                 else lerp(twilight, phasePalette(DayPhase.NIGHT), dark * 2f - 1f)
@@ -445,17 +471,17 @@ internal fun SeamlessJourneyCanvas(
             val palette = lighting.adjusted(mood.haze, mood.warmth)
             sky(palette)
             stars(palette.starAlpha)
-            if (distanceDarkness == null) {
+            if (darkness == null) {
                 val phase = dayPhaseAt(time)
                 celestial(palette, celestialPosition(time, phase), moon = phase == DayPhase.NIGHT)
             } else {
-                celestial(palette, Offset(0.72f, 0.26f), moon = distanceDarkness > 0.5f)
+                celestial(palette, Offset(0.72f, 0.26f), moon = darkness > 0.5f)
             }
             drawWorldSegments(layout, cameraX, viewWidth, palette)
             val heroX = JourneyCamera.screenFraction(heroWorldX, SceneLayer.NEAR, cameraX, viewWidth) * size.width
             val ground = TerrainProfile.groundYAt(layout, heroWorldX) * size.height
             // A pool of lamplight keeps the silhouette legible against dark scenery.
-            if (distanceDarkness != null && distanceDarkness > 0.5f) {
+            if (darkness != null && darkness > 0.5f) {
                 val center = Offset(heroX, ground - size.height * 0.06f)
                 val radius = size.height * 0.145f
                 drawCircle(
@@ -463,7 +489,7 @@ internal fun SeamlessJourneyCanvas(
                         listOf(palette.light.copy(alpha = 0.44f), palette.light.copy(alpha = 0f)),
                         center, radius,
                     ),
-                    radius, center, alpha = (distanceDarkness - 0.5f) * 2f,
+                    radius, center, alpha = (darkness - 0.5f) * 2f,
                 )
             }
             hero(
@@ -473,7 +499,9 @@ internal fun SeamlessJourneyCanvas(
                 gait.floatValue,
             )
         }
-        if (isBrowsing) {
+        if (overlay != null) {
+            overlay(isBrowsing) { moveBrowseTo(null) }
+        } else if (isBrowsing) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)

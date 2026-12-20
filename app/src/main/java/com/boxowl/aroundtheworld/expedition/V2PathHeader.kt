@@ -3,11 +3,15 @@ package com.boxowl.aroundtheworld.expedition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.boxowl.aroundtheworld.expedition.credit.BOOK_METERS_PER_REAL_METER
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +29,7 @@ import com.boxowl.aroundtheworld.ExpeditionMuted
 import com.boxowl.aroundtheworld.expedition.globe.RoutePosition
 import com.boxowl.aroundtheworld.expedition.globe.V2GlobeMap
 import com.boxowl.aroundtheworld.expedition.path.DistanceLighting
+import com.boxowl.aroundtheworld.expedition.scene.JourneyBrowse
 import com.boxowl.aroundtheworld.expedition.scene.SeamlessJourneyCanvas
 import com.boxowl.aroundtheworld.expedition.scene.sceneDescriptionAt
 import java.time.LocalTime
@@ -48,6 +53,20 @@ private fun panoramaPosition(km: Double): Float? {
     return startIndex + (endIndex - startIndex) * ((km - a) / (b - a)).toFloat()
 }
 
+// Inverse of panoramaPosition on the same pair of shared endpoints.
+// Only lighting uses the interpolated distance. At the confirmed endpoint
+// keep the exact saved distance rather than round-tripping through Float.
+private fun viewedRealKm(position: Float, target: Float, confirmedKm: Double): Double {
+    if (position >= target) return confirmedKm
+    val end = panorama.indexOfFirst { it.second >= position }
+    if (end == 0) return 0.0
+    if (end < 0) return confirmedKm
+    val (a, startIndex) = panorama[end - 1]
+    val (b, endIndex) = panorama[end]
+    val fraction = (position.toDouble() - startIndex) / (endIndex - startIndex)
+    return ((a + (b - a) * fraction) / BOOK_METERS_PER_REAL_METER).coerceIn(0.0, confirmedKm)
+}
+
 @Composable
 internal fun V2PathHeader(
     bookMeters: Long,
@@ -63,21 +82,49 @@ internal fun V2PathHeader(
         if (position != null) {
             val fraction = if (largeText) 0.38f else 0.48f
             val height = (LocalConfiguration.current.screenHeightDp.dp * fraction).coerceIn(220.dp, 540.dp)
-            Box(Modifier.fillMaxWidth().height(height)) {
-                SeamlessJourneyCanvas(
-                    targetPosition = position,
-                    description = sceneDescriptionAt(position),
-                    time = LocalTime.NOON,
-                    distanceDarkness = DistanceLighting.darknessAtRealKm(realKm).toFloat(),
-                    modifier = Modifier.fillMaxSize(),
-                )
+            SeamlessJourneyCanvas(
+                targetPosition = position,
+                description = sceneDescriptionAt(position),
+                time = LocalTime.NOON,
+                browseEnabled = position > JourneyBrowse.BROWSE_EPSILON,
+                darknessAtPosition = { viewed ->
+                    DistanceLighting.darknessAtRealKm(viewedRealKm(viewed, position, realKm)).toFloat()
+                },
+                modifier = Modifier.fillMaxWidth().height(height),
+            ) { browsing, returnToPresent ->
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0f to Color.Black.copy(alpha = 0.62f), 0.24f to Color.Transparent,
                     0.81f to Color.Transparent, 1f to ExpeditionBackground,
                 )))
-                Text("Путь вокруг света", Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp, vertical = if (largeText) 6.dp else 14.dp),
-                    fontFamily = FontFamily.Serif, fontSize = if (narrow && largeText) 17.sp else 21.sp,
-                    lineHeight = 26.sp, textAlign = TextAlign.Center, color = Color.White)
+                if (browsing) {
+                    val panel = Modifier.align(Alignment.TopCenter).padding(6.dp)
+                        .background(ExpeditionBackground.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
+                        .padding(horizontal = 10.dp)
+                    val actions: @Composable () -> Unit = {
+                        Text("Просмотр пройденного", color = Color.White, fontSize = 12.sp,
+                            textAlign = TextAlign.Center)
+                        TextButton(onClick = returnToPresent) {
+                            Text("К текущей позиции", textAlign = TextAlign.Center)
+                        }
+                    }
+                    if (narrow || LocalDensity.current.fontScale > 1f) {
+                        Column(panel.padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            actions()
+                        }
+                    } else {
+                        Row(panel, verticalAlignment = Alignment.CenterVertically) { actions() }
+                    }
+                } else {
+                    Text("Путь вокруг света", Modifier.align(Alignment.TopCenter)
+                        .padding(horizontal = 14.dp, vertical = if (largeText) 6.dp else 14.dp),
+                        fontFamily = FontFamily.Serif, fontSize = if (narrow && largeText) 17.sp else 21.sp,
+                        lineHeight = 26.sp, textAlign = TextAlign.Center, color = Color.White)
+                    if (!largeText && position > JourneyBrowse.BROWSE_EPSILON) {
+                        Text("Смахните вправо, чтобы оглянуться", Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = 6.dp), color = ExpeditionMuted, fontSize = 12.sp,
+                            textAlign = TextAlign.Center)
+                    }
+                }
             }
         } else {
             Text("Путь вокруг света", fontFamily = FontFamily.Serif, fontSize = 21.sp)

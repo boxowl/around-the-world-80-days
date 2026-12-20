@@ -59,6 +59,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.LayoutDirection
+import com.boxowl.aroundtheworld.ExpeditionText
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -105,6 +116,58 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
+
+// Keep Material's continuous slider, keyboard handling and semantics.
+// The graduations echo the globe rim and do not represent chapter stops.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GlobeScale(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val pressed by interactions.collectIsPressedAsState()
+    val dragged by interactions.collectIsDraggedAsState()
+    val accent = if (enabled) ExpeditionGold else ExpeditionMuted
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        interactionSource = interactions,
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
+        thumb = {
+            Canvas(Modifier.size(28.dp)) {
+                if (enabled && (pressed || dragged || focused)) {
+                    drawCircle(ExpeditionText, 13.dp.toPx(), style = Stroke(1.dp.toPx()))
+                }
+                drawCircle(accent, 10.dp.toPx())
+                drawCircle(ExpeditionBackground, 7.dp.toPx())
+                drawCircle(if (enabled) ExpeditionText else ExpeditionMuted, 4.dp.toPx())
+            }
+        },
+        track = { state ->
+            Canvas(Modifier.fillMaxWidth().height(20.dp)) {
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                fun mark(fraction: Float) = Offset(
+                    size.width * (if (rtl) 1f - fraction else fraction), center.y,
+                )
+                val inactive = ExpeditionMuted.copy(alpha = if (enabled) 0.65f else 0.4f)
+                drawLine(inactive, mark(0f), mark(1f), 1.dp.toPx())
+                if (enabled) drawLine(accent, mark(0f), mark(state.value), 2.dp.toPx())
+                for (i in 0..32) {
+                    val fraction = i / 32f
+                    val point = mark(fraction)
+                    val half = Offset(0f, (if (i % 4 == 0) 7.dp else 3.dp).toPx())
+                    drawLine(if (enabled && fraction <= state.value) accent else inactive,
+                        point - half, point + half, 1.dp.toPx())
+                }
+            }
+        },
+    )
+}
 
 /** The v2 journey tabs share the same confirmed expedition snapshot. */
 @Composable
@@ -276,14 +339,8 @@ internal fun V2JourneyScreen(
                             onSelectStop = ::selectStop,
                         )
                     }
-                    Text(
-                        if (V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters))
-                            "Просмотр прошлого: ${preciseBookKm(displayBookMeters / 1000.0)} книжных км из подтверждённых ${preciseBookKm(confirmedBookMeters / 1000.0)} км."
-                        else "Текущая позиция: ${preciseBookKm(confirmedBookMeters / 1000.0)} книжных км.",
-                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                        color = ExpeditionGold, style = MaterialTheme.typography.titleMedium,
-                    )
-                    Slider(
+                    // A wrapping position label must not move the slider during a drag.
+                    GlobeScale(
                         modifier = Modifier.semantics {
                             contentDescription = "Позиция просмотра маршрута"
                             stateDescription = "${preciseBookKm(displayBookMeters / 1000.0)} из ${preciseBookKm(confirmedBookMeters / 1000.0)} книжных километров"
@@ -294,6 +351,13 @@ internal fun V2JourneyScreen(
                                 .takeIf { it < confirmedBookMeters }
                         },
                         enabled = confirmedBookMeters > 0L,
+                    )
+                    Text(
+                        if (V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters))
+                            "Просмотр прошлого: ${preciseBookKm(displayBookMeters / 1000.0)} книжных км из подтверждённых ${preciseBookKm(confirmedBookMeters / 1000.0)} км."
+                        else "Текущая позиция: ${preciseBookKm(confirmedBookMeters / 1000.0)} книжных км.",
+                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                        color = ExpeditionGold, style = MaterialTheme.typography.titleMedium,
                     )
                     if (V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)) {
                         OutlinedButton(onClick = { browseBookMeters = null }) { Text("Вернуться к текущей") }

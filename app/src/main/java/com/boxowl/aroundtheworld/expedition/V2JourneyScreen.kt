@@ -166,8 +166,13 @@ internal fun V2JourneyScreen(
                             }
                         }
                         val route = "${travel.from} → ${travel.to}"
-                        JourneyDistance("Расчётное реальное расстояние", km(realKm), highlight = true)
-                        JourneyDistance("Книжный прогресс", preciseBookKm(bookKm), highlight = false)
+                        val hasReadings = snapshot.ledger.confirmedMetersByDay.isNotEmpty()
+                        JourneyDistances(
+                            todayKm = snapshot.ledger.confirmedMetersByDay[today]?.let { it / 1000.0 },
+                            totalKm = realKm.takeIf { hasReadings },
+                            bookKm = bookKm.takeIf { hasReadings },
+                            stacked = largeText || narrow,
+                        )
                         HorizontalDivider(Modifier.width(64.dp), color = ExpeditionGold)
                         Text(
                             if (travel.completed) "Маршрут завершён · ${travel.transport}: $route"
@@ -344,11 +349,13 @@ internal fun V2JourneyScreen(
                 }
             }
         }
+        val compactLabels = largeText ||
+            (LocalConfiguration.current.screenWidthDp < 400 && LocalDensity.current.fontScale >= 1.15f)
         NavigationBar(containerColor = ExpeditionSurface) {
             listOf("path" to "Путь", "map" to "Карта", "passport" to "Паспорт", "settings" to "Настройки")
                 .forEach { (id, label) ->
                     NavigationBarItem(
-                        modifier = if (largeText && id in setOf("passport", "settings")) {
+                        modifier = if (compactLabels && id in setOf("passport", "settings")) {
                             Modifier.semantics { contentDescription = label }
                         } else Modifier,
                         selected = page == id,
@@ -367,7 +374,7 @@ internal fun V2JourneyScreen(
                             indicatorColor = ExpeditionSurface,
                         ),
                         label = {
-                            val caption = if (largeText) when (id) {
+                            val caption = if (compactLabels) when (id) {
                                 "passport" -> "Пасп."
                                 "settings" -> "Опции"
                                 else -> label
@@ -382,21 +389,50 @@ internal fun V2JourneyScreen(
 }
 
 @Composable
-private fun JourneyDistance(label: String, value: String, highlight: Boolean) {
-    val style = if (highlight) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium
-    // Keep the unit beside its value while exposing ordinary spaces to accessibility services.
+private fun JourneyDistances(todayKm: Double?, totalKm: Double?, bookKm: Double?, stacked: Boolean) {
+    val pair: @Composable (Modifier) -> Unit = { modifier ->
+        RealDistance("Пройдено сегодня", todayKm, modifier)
+        RealDistance("Пройдено всего", totalKm, modifier)
+    }
+    if (stacked) {
+        pair(Modifier.fillMaxWidth())
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom) {
+            pair(Modifier.weight(1f))
+        }
+    }
+    val bookValue = bookKm?.let(::preciseBookKm)
     Text(
-        buildAnnotatedString {
-            append("$label: ")
-            withStyle(SpanStyle(color = if (highlight) ExpeditionGold else ExpeditionMuted)) {
-                append("$value\u00A0км")
-            }
+        bookValue?.let { "По маршруту: $it\u00A0книжных\u00A0км" } ?: "По маршруту: нет данных",
+        modifier = Modifier.clearAndSetSemantics {
+            val spoken = bookValue?.let { "$it км" } ?: "нет данных"
+            text = AnnotatedString("По маршруту. Книжный прогресс: $spoken")
         },
-        modifier = Modifier.clearAndSetSemantics { text = AnnotatedString("$label: $value км") },
-        color = if (highlight) MaterialTheme.colorScheme.onBackground else ExpeditionMuted,
-        textAlign = TextAlign.Center,
-        style = style.copy(lineBreak = LineBreak.Heading),
+        color = ExpeditionMuted, textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
     )
+}
+
+@Composable
+private fun RealDistance(label: String, distance: Double?, modifier: Modifier) {
+    // Preserve a small positive confirmed distance instead of rounding it to 0.0.
+    val value = distance?.let { if (it > 0.0 && it < 0.05) String.format(Locale.US, "%.3f", it) else km(it) }
+    val spoken = value?.let { "$it км" } ?: "нет данных"
+    Column(
+        modifier.clearAndSetSemantics {
+            text = AnnotatedString("$label. Расчётное реальное расстояние: $spoken")
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        Text(
+            value?.let { "≈$it\u00A0км" } ?: "Нет данных",
+            color = if (value == null) ExpeditionMuted else ExpeditionGold,
+            fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleLarge,
+        )
+    }
 }
 
 @Composable

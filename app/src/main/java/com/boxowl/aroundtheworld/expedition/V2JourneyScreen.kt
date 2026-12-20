@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -137,6 +138,8 @@ internal fun V2JourneyScreen(
     val bookKm = snapshot.ledger.totalBookMeters / 1000.0
     val today = now.atZone(zone).toLocalDate()
     val todaySteps = snapshot.stepsByDay[today]
+    val largeText = LocalDensity.current.fontScale >= 1.5f
+    val narrow = LocalConfiguration.current.screenWidthDp < 360
 
     Column(Modifier.fillMaxSize().background(ExpeditionBackground)) {
         Column(
@@ -306,16 +309,16 @@ internal fun V2JourneyScreen(
                         style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Serif,
                         textAlign = TextAlign.Center)
                     SettingsSection("Шаги из Health Connect") {
-                        SyncStatus(sync, current.syncing)
-                        row.lastReadAt?.let {
-                            Text("Последняя успешная сверка: ${format.format(Instant.parse(it))}",
-                                style = MaterialTheme.typography.bodyMedium, color = ExpeditionMuted)
-                        }
                         if (sync == V2SyncResult.PermissionRequired) {
                             Button(
                                 onClick = { permissionLauncher.launch(HealthConnectStepsGateway.PERMISSIONS) },
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text("Разрешить чтение шагов", textAlign = TextAlign.Center) }
+                        }
+                        SyncStatus(sync, current.syncing)
+                        row.lastReadAt?.let {
+                            Text("Последняя успешная сверка: ${format.format(Instant.parse(it))}",
+                                style = MaterialTheme.typography.bodyMedium, color = ExpeditionMuted)
                         }
                         OutlinedButton(onClick = onRefresh, enabled = !current.syncing,
                             modifier = Modifier.fillMaxWidth()) { Text("Сверить шаги") }
@@ -346,7 +349,6 @@ internal fun V2JourneyScreen(
                 }
             }
         }
-        val largeText = LocalDensity.current.fontScale >= 1.5f
         NavigationBar(containerColor = ExpeditionSurface) {
             listOf("path" to "Путь", "map" to "Карта", "passport" to "Паспорт", "settings" to "Настройки")
                 .forEach { (id, label) ->
@@ -369,11 +371,15 @@ internal fun V2JourneyScreen(
                             unselectedIconColor = ExpeditionMuted, unselectedTextColor = ExpeditionMuted,
                             indicatorColor = ExpeditionSurface,
                         ),
-                        label = { Text(if (largeText) when (id) {
-                            "passport" -> "Пасп."
-                            "settings" -> "Опции"
-                            else -> label
-                        } else label) },
+                        label = {
+                            val caption = if (largeText) when (id) {
+                                "passport" -> "Пасп."
+                                "settings" -> "Опции"
+                                else -> label
+                            } else label
+                            Text(caption, style = if (narrow && largeText) MaterialTheme.typography.labelSmall
+                                else MaterialTheme.typography.labelMedium)
+                        },
                     )
                 }
         }

@@ -755,6 +755,52 @@ private fun Ctx.seg1Departure(layer: SceneLayer) {
     }
 }
 
+private fun Ctx.channelCrossing(dover: Float, calais: Float) {
+    val layer = SceneLayer.FAR
+    val left = sx(dover, layer)
+    val right = sx(calais + 0.86f, layer)
+    val water = lerp(p.skyBottom, p.mid, 0.48f)
+    val clear = water.copy(alpha = 0f)
+    d.drawRect(
+        Brush.horizontalGradient(
+            0f to clear, 0.20f to water, 0.88f to water, 1f to clear,
+            startX = left, endX = right,
+        ),
+        topLeft = Offset(left, 0.535f * h), size = Size(right - left, 0.185f * h),
+    )
+    glintsW(layer, dover + 0.65f, calais + 0.22f, 0.56f, p.celestial, 0.85f)
+
+    val x = sx(dover + 1.01f, layer)
+    val y = 0.564f * h
+    val hull = Path().apply {
+        moveTo(x - 0.049f * h, y - 0.016f * h)
+        lineTo(x + 0.052f * h, y - 0.018f * h)
+        lineTo(x + 0.03f * h, y)
+        lineTo(x - 0.035f * h, y)
+        close()
+    }
+    d.drawPath(hull, p.mid)
+    d.drawLine(p.mid, Offset(x, y), Offset(x, y - 0.11f * h), strokeWidth = 0.004f * h)
+    val sail = Path().apply {
+        moveTo(x - 0.005f * h, y - 0.102f * h)
+        quadraticTo(x - 0.041f * h, y - 0.063f * h, x - 0.044f * h, y - 0.028f * h)
+        lineTo(x - 0.005f * h, y - 0.023f * h)
+        close()
+        moveTo(x + 0.005f * h, y - 0.09f * h)
+        lineTo(x + 0.043f * h, y - 0.028f * h)
+        lineTo(x + 0.005f * h, y - 0.024f * h)
+        close()
+    }
+    d.drawPath(sail, lerp(p.celestial, p.far, 0.15f + 0.64f * p.starAlpha))
+    d.glow(x, y - 0.11f * h, 0.005f * h, p, 1f)
+    repeat(3) { i ->
+        val halfWidth = (0.03f - 0.007f * i) * h
+        val wy = y + (i + 1) * 0.009f * h
+        d.drawLine(p.mid, Offset(x - halfWidth, wy), Offset(x + halfWidth, wy),
+            strokeWidth = 0.004f * h, alpha = 0.65f - 0.2f * i)
+    }
+}
+
 private fun Ctx.seg2Dover(layer: SceneLayer) {
     val a2 = anchor(2)
     val a3 = anchor(3)
@@ -764,15 +810,19 @@ private fun Ctx.seg2Dover(layer: SceneLayer) {
         SceneLayer.FAR -> {
             cloudsW(layer, a2 - 0.4f, a3 + 1.2f, lerp(p.skyBottom, Color.White, 0.35f))
             humpsW(layer, a2 - 0.5f, a2 + 0.35f, 0.66f, 0.08f, 8.2, far)
-            // The Channel: tucked behind the cliffs on the left, open water
-            // mid-crossing, dissolving into the Calais haze on the right.
-            seaW(layer, a2 + 0.25f, a3 + 0.55f, 0.50f, 0.68f, lerp(p.skyBottom, far, 0.55f),
-                taperStart = 0f, taperEnd = 0.3f)
-            val boatX = sx(a2 + 1.15f, layer)
-            val boatY = 0.54f * h
-            d.drawRect(far, topLeft = Offset(boatX, boatY - h * 0.015f), size = Size(h * 0.05f, h * 0.015f))
-            d.drawLine(far, Offset(boatX + h * 0.025f, boatY - h * 0.015f),
-                Offset(boatX + h * 0.025f, boatY - h * 0.045f), strokeWidth = h * 0.006f)
+            if (pairedTravellers) {
+                channelCrossing(a2, a3)
+            } else {
+                // The Channel: tucked behind the cliffs on the left, open water
+                // mid-crossing, dissolving into the Calais haze on the right.
+                seaW(layer, a2 + 0.25f, a3 + 0.55f, 0.50f, 0.68f, lerp(p.skyBottom, far, 0.55f),
+                    taperStart = 0f, taperEnd = 0.3f)
+                val boatX = sx(a2 + 1.15f, layer)
+                val boatY = 0.54f * h
+                d.drawRect(far, topLeft = Offset(boatX, boatY - h * 0.015f), size = Size(h * 0.05f, h * 0.015f))
+                d.drawLine(far, Offset(boatX + h * 0.025f, boatY - h * 0.015f),
+                    Offset(boatX + h * 0.025f, boatY - h * 0.045f), strokeWidth = h * 0.006f)
+            }
             birdsW(layer, a2 + 0.2f, a3 + 0.3f, seed = 2)
         }
         SceneLayer.MID -> {
@@ -838,6 +888,11 @@ private fun Ctx.seg3Calais(layer: SceneLayer) {
     val near = p.near
     when (layer) {
         SceneLayer.FAR -> {
+            if (pairedTravellers) {
+                val bank = sx(a3 + 0.3f, layer)
+                val end = sx(a4 + 0.3f, layer)
+                d.drawRect(far, Offset(bank, 0.625f * h), Size(end - bank, 0.095f * h))
+            }
             roofsW(layer, a3 + 0.3f, a4 + 0.3f, 0.63f, 0.05f, far, seed = 21, chimneys = false)
             // Belfry over the rooftops; it also covers the Channel's right end.
             d.drawRect(far, topLeft = Offset(sx(a3 + 0.52f, layer) - h * 0.015f, 0.46f * h),
@@ -851,6 +906,15 @@ private fun Ctx.seg3Calais(layer: SceneLayer) {
             birdsW(layer, a3 + 0.1f, a3 + 0.6f, seed = 7)
         }
         SceneLayer.MID -> {
+            if (pairedTravellers) {
+                val pier = sx(a3 + 0.08f, layer)
+                val width = (0.6f - 0.08f) * h * layer.parallax
+                d.drawRect(mid, Offset(pier, 0.65f * h), Size(width, 0.01f * h))
+                repeat(7) { i ->
+                    val x = sx(a3 + 0.1f + i * 0.14f, layer)
+                    d.drawLine(mid, Offset(x, 0.655f * h), Offset(x, 0.72f * h), strokeWidth = 0.009f * h)
+                }
+            }
             d.crane(sx(a3 + 0.15f, layer), 0.66f * h, 0.16f * h, mid)
             d.crane(sx(a3 + 0.5f, layer), 0.66f * h, 0.13f * h, mid)
             d.drawRect(mid, topLeft = Offset(sx(a3 + 0.6f, layer), 0.6f * h),
@@ -859,7 +923,8 @@ private fun Ctx.seg3Calais(layer: SceneLayer) {
         }
         SceneLayer.NEAR -> {
             groundStrip(a3 - 0.05f, a4 + 0.1f, near)
-            d.steamer(sx(a3 + 0.1f, layer), sx(a3 + 0.78f, layer), 0.69f * h, near, p, 1f, seed = a3 + 0.1f)
+            val ship = if (pairedTravellers) lerp(mid, far, 0.38f) else near
+            d.steamer(sx(a3 + 0.1f, layer), sx(a3 + 0.78f, layer), 0.69f * h, ship, p, 1f, seed = a3 + 0.1f)
             d.lamppost(sx(a3 + 0.14f, layer), gy(a3 + 0.14f), 0.12f * h, near, p, 1f)
             d.lamppost(sx(a3 + 0.9f, layer), gy(a3 + 0.9f), 0.12f * h, near, p, 1f)
             d.bales(sx(a3 + 0.32f, layer), gy(a3 + 0.32f), near)

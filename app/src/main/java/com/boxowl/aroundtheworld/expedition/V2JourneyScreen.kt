@@ -352,15 +352,24 @@ internal fun V2JourneyScreen(
                         },
                         enabled = confirmedBookMeters > 0L,
                     )
+                    val confirmed = preciseBookKm(confirmedBookMeters / 1000.0)
+                    val browsing = V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)
+                    val positionLabel = if (browsing) {
+                        val shown = preciseBookKm(displayBookMeters / 1000.0)
+                        "Просмотр прошлого: $shown книжных км из подтверждённых $confirmed км."
+                    } else {
+                        "Текущая позиция: $confirmed книжных км."
+                    }
                     Text(
-                        if (V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters))
-                            "Просмотр прошлого: ${preciseBookKm(displayBookMeters / 1000.0)} книжных км из подтверждённых ${preciseBookKm(confirmedBookMeters / 1000.0)} км."
-                        else "Текущая позиция: ${preciseBookKm(confirmedBookMeters / 1000.0)} книжных км.",
-                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                        color = ExpeditionGold, style = MaterialTheme.typography.titleMedium,
+                        positionLabel.keepMapUnitsTogether(largeText),
+                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(positionLabel) },
+                        textAlign = TextAlign.Center, color = ExpeditionGold,
+                        style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading),
                     )
-                    if (V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)) {
-                        OutlinedButton(onClick = { browseBookMeters = null }) { Text("Вернуться к текущей") }
+                    if (browsing) {
+                        OutlinedButton(onClick = { browseBookMeters = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Вернуться к текущей", textAlign = TextAlign.Center)
+                        }
                     }
                     Text("Просмотр меняет только карту. Путь, штампы и открытые остановки сохраняются.",
                         color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium,
@@ -382,17 +391,22 @@ internal fun V2JourneyScreen(
                         ) {
                             Text("Остановка ${selectedIndex + 1} из ${GlobeStopCardsV1.cards.size}",
                                 color = ExpeditionMuted, style = MaterialTheme.typography.labelLarge)
+                            val stopName = selectedCard.mapLabel()
                             Text(buildAnnotatedString {
                                 withStyle(SpanStyle(color = ExpeditionMuted, fontSize = 14.sp)) {
-                                    append("Выбрана остановка: ")
+                                    append("Выбрана остановка:\n")
                                 }
-                                append(selectedCard.mapLabel())
-                            }, modifier = Modifier.semantics { heading() },
-                                fontFamily = FontFamily.Serif, color = ExpeditionGold,
-                                style = MaterialTheme.typography.titleLarge)
+                                append(stopName.replace("-", "-\u200B").replace(" · ", " ·\u00A0"))
+                            }, modifier = Modifier.clearAndSetSemantics {
+                                heading()
+                                text = AnnotatedString("Выбрана остановка: $stopName")
+                            }, fontFamily = FontFamily.Serif, color = ExpeditionGold,
+                                style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading))
                         }
                         Text("Глава ${detail.chapter} · ${detail.arrival}")
-                        Text("Порог: ≈${preciseBookKm(detail.thresholdBookKm)} книжных км",
+                        val threshold = "Порог: ≈${preciseBookKm(detail.thresholdBookKm)} книжных км"
+                        Text(threshold.keepMapUnitsTogether(largeText),
+                            Modifier.clearAndSetSemantics { text = AnnotatedString(threshold) },
                             color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium)
                         Text(
                             when {
@@ -810,6 +824,10 @@ internal fun V2StartDialog(
         }
     }
 }
+
+// At large font sizes a whole distance can exceed the available line width.
+private fun String.keepMapUnitsTogether(largeText: Boolean): String =
+    replace(" км", "\u00A0км").let { if (largeText) it else it.replace(" книжных", "\u00A0книжных") }
 
 private fun km(value: Double): String = String.format(Locale.US, "%.1f", value)
 private fun preciseBookKm(value: Double): String = String.format(Locale.US, "%.3f", value)

@@ -1,0 +1,133 @@
+package com.boxowl.aroundtheworld.expedition
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.boxowl.aroundtheworld.ExpeditionGold
+import com.boxowl.aroundtheworld.ExpeditionMuted
+import com.boxowl.aroundtheworld.ExpeditionSurface
+import com.boxowl.aroundtheworld.expedition.passport.PassportSnapshot
+import com.boxowl.aroundtheworld.expedition.passport.StampId
+import java.time.format.DateTimeFormatter
+
+@Composable
+internal fun V2PassportPage(
+    passport: PassportSnapshot,
+    format: DateTimeFormatter,
+    openMap: (StampId) -> Unit,
+) {
+    val largeText = LocalDensity.current.fontScale >= 1.5f
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Паспорт экспедиции", fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.headlineMedium)
+        Text("Получено штампов: ${passport.granted.size} из ${StampId.entries.size}",
+            color = ExpeditionGold, textAlign = TextAlign.Center)
+        Text("Штампы этой попытки сохраняются после корректировок шагов.",
+            Modifier.padding(top = 8.dp), color = ExpeditionMuted, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium)
+    }
+    StampId.entries.forEach { stamp ->
+        key(stamp) {
+            val granted = stamp in passport.granted
+            val status = if (granted) "Штамп получен" else "Штамп впереди"
+            val name = stampName(stamp)
+            val details: @Composable () -> Unit = {
+                Text(name, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif)
+                Text(if (granted) passport.granted[stamp]?.let(format::format) ?: "дата неизвестна"
+                    else "впереди", color = if (granted) ExpeditionGold else ExpeditionMuted)
+                TextButton(
+                    onClick = { openMap(stamp) },
+                    modifier = Modifier.semantics { stateDescription = status },
+                ) { Text("На карте: $name") }
+            }
+            val paper = Modifier.fillMaxWidth().background(ExpeditionSurface).padding(12.dp)
+            if (largeText) {
+                Column(paper, horizontalAlignment = Alignment.CenterHorizontally) {
+                    CitySeal(stamp, granted)
+                    details()
+                }
+            } else {
+                Row(paper, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    CitySeal(stamp, granted)
+                    Column(Modifier.weight(1f)) { details() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CitySeal(stamp: StampId, granted: Boolean) {
+    val mark = remember(stamp) { PathParser().parsePathString(stamp.drawing()).toPath() }
+    val ink = if (granted) ExpeditionGold else ExpeditionMuted.copy(alpha = 0.6f)
+    Canvas(Modifier.size(80.dp)) {
+        scale(size.minDimension / 100f, pivot = Offset.Zero) {
+            val center = Offset(50f, 50f)
+            drawCircle(ink, 47f, center, style = Stroke(if (granted) 3f else 1.5f))
+            if (granted) drawCircle(ink, 42f, center, style = Stroke(1f))
+            drawPath(mark, ink, style = Stroke(2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawCircle(ink, 2f, Offset(50f, 82f))
+        }
+    }
+}
+
+// Original line drawings in a 100 × 100 stamp. London opens with a clock
+// tower and closes with a flag so the two occurrences remain distinct.
+private fun StampId.drawing(): String = when (this) {
+    StampId.LONDON_START -> "M25 72H75 M39 72V37H61V72 M35 37L50 21L65 37Z M50 21V15 " +
+        "M50 42A7 7 0 1 1 50 56A7 7 0 1 1 50 42 M50 45V49L54 51 M46 62V72 M54 62V72"
+    StampId.SUEZ_FINISH -> "M19 61L39 30L58 61Z M39 30L46 61 M53 53L64 37L81 61H58 " +
+        "M25 69Q31 65 37 69T49 69T61 69T73 69"
+    StampId.BOMBAY_FINISH -> "M24 69H76 M29 69V41H71V69 M41 69V58Q50 42 59 58V69 " +
+        "M34 41V35Q50 17 66 35V41 M50 27V21 M34 51V58 M66 51V58"
+    StampId.CALCUTTA_FINISH -> "M19 62H81 M24 62L34 38L46 62L57 38L70 62 M34 38H57L81 62 " +
+        "M34 38V70 M57 38V70 M24 70H73"
+    StampId.HONG_KONG_FINISH -> "M21 57H79L69 69H32Z M49 57V21 M49 24Q65 33 70 50H49 " +
+        "M42 30L26 50H42Z M50 34L60 35 M50 42L66 43"
+    StampId.YOKOHAMA_FINISH -> "M22 30Q50 38 78 30 M26 39H74 M28 47H72 M36 39L33 71 " +
+        "M64 39L67 71 M50 39V47 M26 71H41 M59 71H74"
+    StampId.SAN_FRANCISCO_FINISH -> "M17 59H83 M33 29V71 M67 29V71 M18 51L33 32Q50 66 67 32L82 51 " +
+        "M41 45V59 M50 49V59 M59 45V59 M25 71H75"
+    StampId.NEW_YORK_FINISH -> "M23 70H77 M31 70V45H42V70 M42 45V32H57V70 M50 32V19 " +
+        "M57 52H70V70 M48 40V45 M48 52V57 M36 52V57 M63 58V63"
+    StampId.LONDON_FINISH -> "M34 72V24Q43 18 53 24T74 24V49Q64 55 53 49T34 49 " +
+        "M24 72H56 M42 34L50 42L64 31"
+}
+
+private fun stampName(stamp: StampId): String = when (stamp) {
+    StampId.LONDON_START -> "Лондон · старт"
+    StampId.SUEZ_FINISH -> "Суэц"
+    StampId.BOMBAY_FINISH -> "Бомбей"
+    StampId.CALCUTTA_FINISH -> "Калькутта"
+    StampId.HONG_KONG_FINISH -> "Гонконг"
+    StampId.YOKOHAMA_FINISH -> "Иокогама"
+    StampId.SAN_FRANCISCO_FINISH -> "Сан-Франциско"
+    StampId.NEW_YORK_FINISH -> "Нью-Йорк"
+    StampId.LONDON_FINISH -> "Лондон · финиш"
+}

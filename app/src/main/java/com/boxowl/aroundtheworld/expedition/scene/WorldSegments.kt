@@ -163,6 +163,13 @@ private fun Ctx.roofsW(
     color: Color, seed: Int, chimneys: Boolean, taperEnd: Boolean = false, sparse: Boolean = false,
 ) {
     val gyPx = gyFrac * h
+    // Connect dense blocks to the street below the undulating foreground.
+    // Isolated houses already sit on the departure hills.
+    if (pairedTravellers && !sparse) {
+        val left = sx(x0, layer)
+        val top = gyPx - 0.003f * h
+        d.drawRect(color, Offset(left, top), Size(sx(x1, layer) - left, 0.72f * h - top))
+    }
     var wx = x0
     var i = 0
     while (wx < x1) {
@@ -913,11 +920,6 @@ private fun Ctx.seg3Calais(layer: SceneLayer) {
     val near = p.near
     when (layer) {
         SceneLayer.FAR -> {
-            if (pairedTravellers) {
-                val bank = sx(a3 + 0.3f, layer)
-                val end = sx(a4 + 0.3f, layer)
-                d.drawRect(far, Offset(bank, 0.625f * h), Size(end - bank, 0.095f * h))
-            }
             roofsW(layer, a3 + 0.3f, a4 + 0.3f, 0.63f, 0.05f, far, seed = 21, chimneys = false)
             // Belfry over the rooftops; it also covers the Channel's right end.
             d.drawRect(far, topLeft = Offset(sx(a3 + 0.52f, layer) - h * 0.015f, 0.46f * h),
@@ -1010,21 +1012,11 @@ private fun Ctx.seg4Paris(layer: SceneLayer) {
     val near = p.near
     when (layer) {
         SceneLayer.FAR -> {
-            if (pairedTravellers) {
-                val left = sx(a4 - 0.4f, layer)
-                val right = sx(a5 + 0.4f, layer)
-                d.drawRect(far, Offset(left, 0.648f * h), Size(right - left, 0.072f * h))
-            }
             roofsW(layer, a4 - 0.4f, a5 + 0.4f, 0.65f, 0.12f, far, seed = 17, chimneys = true, taperEnd = true)
             d.dome(sx(a4 + 0.3f, layer), 0.65f * h, 0.11f * h, far)
             d.spire(sx(a4 + 0.7f, layer), 0.65f * h, 0.28f * h, far)
         }
         SceneLayer.MID -> {
-            if (pairedTravellers) {
-                val left = sx(a4 - 0.2f, layer)
-                val right = sx(a5 + 0.1f, layer)
-                d.drawRect(mid, Offset(left, 0.665f * h), Size(right - left, 0.055f * h))
-            }
             roofsW(layer, a4 - 0.2f, a5 + 0.1f, 0.668f, 0.16f, mid, seed = 23, chimneys = true, taperEnd = true)
             windowsW(layer, a4 - 0.15f, a5, 0.57f, 0.655f, seed = 8)
         }

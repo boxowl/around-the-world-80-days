@@ -15,6 +15,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,7 +43,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.ui.window.Dialog
@@ -362,20 +366,13 @@ internal fun V2JourneyScreen(
                         }
                     }
                     if (showStopPicker) {
-                        AlertDialog(
-                            onDismissRequest = { showStopPicker = false },
-                            title = { Text("Остановки маршрута") },
-                            text = {
-                                LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                                    items(GlobeStopCardsV1.cards, key = { it.occurrenceId }) { card ->
-                                        TextButton(onClick = {
-                                            selectStop(card.occurrenceId)
-                                            showStopPicker = false
-                                        }) { Text(card.mapLabel()) }
-                                    }
-                                }
+                        StopPicker(
+                            selectedIndex = selectedIndex,
+                            onSelect = {
+                                selectStop(it)
+                                showStopPicker = false
                             },
-                            confirmButton = { TextButton(onClick = { showStopPicker = false }) { Text("Закрыть") } },
+                            onDismiss = { showStopPicker = false },
                         )
                     }
                 }
@@ -469,6 +466,58 @@ internal fun V2JourneyScreen(
                 }
         }
     }
+}
+
+@Composable
+private fun StopPicker(selectedIndex: Int, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+    val largeText = LocalDensity.current.fontScale >= 1.5f
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ExpeditionSurface,
+        title = {
+            Text("Остановки маршрута", Modifier.semantics { heading() },
+                fontFamily = FontFamily.Serif, color = ExpeditionGold)
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 400.dp).selectableGroup(),
+                state = list,
+            ) {
+                itemsIndexed(GlobeStopCardsV1.cards, key = { _, card -> card.occurrenceId }) { index, card ->
+                    val selected = index == selectedIndex
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .selectable(selected, role = Role.RadioButton) { onSelect(card.occurrenceId) }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier.size(if (largeText) 44.dp else 32.dp)
+                                .background(
+                                    if (selected) ExpeditionGold else ExpeditionBackground,
+                                    if (selected) MaterialTheme.shapes.small else CircleShape,
+                                )
+                                .clearAndSetSemantics {},
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text((index + 1).toString(), style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) ExpeditionBackground else ExpeditionMuted)
+                        }
+                        val label = card.mapLabel()
+                        // Keep long compound names intact on either side of the hyphen.
+                        val visible = if (largeText && label.length > 10) label.replace("-", "-\n") else label
+                        Text(visible, Modifier.weight(1f).clearAndSetSemantics { text = AnnotatedString(label) },
+                            color = if (selected) ExpeditionGold else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
+    )
 }
 
 @Composable

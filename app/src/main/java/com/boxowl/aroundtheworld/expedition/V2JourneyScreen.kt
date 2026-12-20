@@ -88,6 +88,7 @@ import com.boxowl.aroundtheworld.expedition.globe.V2MapNarrative
 import com.boxowl.aroundtheworld.expedition.globe.V2StopCardDetails
 import com.boxowl.aroundtheworld.expedition.globe.V2BrowsePosition
 import com.boxowl.aroundtheworld.expedition.globe.V2GlobeMap
+import com.boxowl.aroundtheworld.expedition.globe.GlobeLegend
 import com.boxowl.aroundtheworld.expedition.route.RouteMeasure
 import com.boxowl.aroundtheworld.health.HealthConnectStepsGateway
 import java.math.BigDecimal
@@ -259,6 +260,7 @@ internal fun V2JourneyScreen(
                     Text("Просмотр меняет только карту. Путь, штампы и открытые остановки сохраняются.",
                         color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    GlobeLegend(browsingPast = V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters))
                     val selectedCard = GlobeStopCardsV1.cards.firstOrNull { it.occurrenceId == selectedStopId }
                         ?: GlobeStopCardsV1.cards.first()
                     val detail = V2StopCardDetails.of(selectedCard, confirmedBookMeters)

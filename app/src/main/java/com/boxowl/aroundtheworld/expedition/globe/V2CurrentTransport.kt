@@ -29,7 +29,7 @@ object V2CurrentTransport {
         )
     }
 
-    private fun transportName(transport: Transport): String = when (transport) {
+    internal fun transportName(transport: Transport): String = when (transport) {
         Transport.TRAIN -> "Поезд"
         Transport.SHIP -> "Судно"
         Transport.FERRY -> "Паром"

@@ -1,6 +1,11 @@
 package com.boxowl.aroundtheworld.expedition
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -160,25 +165,37 @@ internal fun WeeklySteps(
         Text(range, headerWidth, color = ExpeditionMuted)
     }
     val chart: @Composable () -> Unit = {
+        var focused by remember(expeditionId, week.firstDay, today) { mutableStateOf<LocalDate?>(null) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             days.forEach { day ->
                 val count = stepsByDay[day]
                 val isToday = day == today
                 val spokenDate = if (isToday) "Сегодня, ${dayLabel.format(day)}" else dayLabel.format(day)
+                val isFocused = focused == day
+                val value = count?.let(::formatJourneySteps) ?: "нет данных"
                 Column(
-                    Modifier.weight(1f).clearAndSetSemantics {
-                        contentDescription = "$spokenDate — ${count?.let(::formatJourneySteps) ?: "нет данных"}"
-                    },
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (isFocused) ExpeditionSurfaceRaised else Color.Transparent)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = if (isFocused) "Снять выделение" else "Показать шаги за день",
+                        ) { focused = if (isFocused) null else day }
+                        .clearAndSetSemantics {
+                            contentDescription = "$spokenDate — $value"
+                            selected = isFocused
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (count == null || count == 0L) {
-                        Text(if (count == null) "—" else "0", color = ExpeditionMuted)
-                    } else {
-                        val height = 4.dp + 48.dp * (count.toFloat() / peak.toFloat())
-                        Box(Modifier.width(12.dp).height(height).background(
-                            Brush.verticalGradient(listOf(Color(0xFFFFE3A4), ExpeditionGold)),
-                            CircleShape,
-                        ))
+                    Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.BottomCenter) {
+                        if (count == null || count == 0L) {
+                            Text(if (count == null) "—" else "0", color = ExpeditionMuted)
+                        } else {
+                            val height = 4.dp + 48.dp * (count.toFloat() / peak.toFloat())
+                            Box(Modifier.width(12.dp).height(height).background(
+                                Brush.verticalGradient(listOf(Color(0xFFFFE3A4), ExpeditionGold)),
+                                CircleShape,
+                            ))
+                        }
                     }
                     Text(
                         weekday.format(day), style = MaterialTheme.typography.labelSmall,
@@ -198,10 +215,17 @@ internal fun WeeklySteps(
                 }
             }
         }
-        if (week.knownDays < week.windowDays) {
-            Text("Прочерк означает, что данных нет.", style = MaterialTheme.typography.bodySmall,
-                color = ExpeditionMuted)
+        val detail = focused?.let { day ->
+            val value = stepsByDay[day]?.let(::formatJourneySteps) ?: "нет данных"
+            "Шаги за ${date.format(day)} — $value"
         }
+        Text(
+            detail ?: if (week.knownDays < week.windowDays) "Выберите день. Прочерк — нет данных."
+                else "Выберите день на графике",
+            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (detail == null) ExpeditionMuted else ExpeditionGold,
+        )
     }
     val toggle: @Composable () -> Unit = {
         TextButton(onClick = {

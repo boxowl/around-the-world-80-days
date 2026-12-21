@@ -197,6 +197,22 @@ internal fun DrawScope.steamer(
         size = Size(len * 0.4f, h * 0.04f))
     drawRect(color, topLeft = Offset(x0 + len * 0.42f, deckY - sheer - h * 0.115f),
         size = Size(len * 0.14f, h * 0.03f))
+    // Two galleries follow the width of each hull, including the short canal boat.
+    val trim = lerp(color, p.skyBottom, 0.48f)
+    val glass = lerp(lerp(color, p.skyBottom, 0.76f), p.light, p.lightAlpha)
+    for (tier in 0..1) {
+        val width = len * (0.56f - tier * 0.16f)
+        val left = x0 + (len - width) / 2f
+        val top = deckY - sheer - h * (0.045f + tier * 0.04f)
+        drawLine(trim, Offset(left - len * 0.014f, top), Offset(left + width + len * 0.014f, top),
+            strokeWidth = h * 0.004f, alpha = a)
+        val panes = (width / (h * 0.034f)).toInt().coerceIn(3, 14)
+        val pitch = width / panes
+        repeat(panes) { i ->
+            drawRect(glass, Offset(left + (i + 0.25f) * pitch, top + h * 0.011f),
+                Size(pitch * 0.5f, h * 0.016f), alpha = if (i % 4 == tier) a * 0.32f else a)
+        }
+    }
     // Raked funnel with a pale band.
     val funnelX = x0 + len * (0.38f + 0.14f * sh(seed, 7))
     val funnelTop = deckY - sheer - h * (0.16f + 0.03f * sh(seed, 8))
@@ -224,6 +240,13 @@ internal fun DrawScope.steamer(
     val aftX = x0 + len * 0.1f
     mast(foreX, deckY - sheer, h * 0.13f, color)
     mast(aftX, deckY, h * 0.11f, color)
+    val truck = deckY - sheer - h * 0.13f
+    drawPath(Path().apply {
+        moveTo(foreX, truck)
+        lineTo(foreX - minOf(len * 0.1f, h * 0.052f), truck + h * 0.006f)
+        lineTo(foreX, truck + h * 0.022f)
+        close()
+    }, p.light, alpha = a)
     val rig = Stroke(width = h * 0.0028f)
     drawPath(Path().apply {
         moveTo(foreX, deckY - sheer - h * 0.125f)

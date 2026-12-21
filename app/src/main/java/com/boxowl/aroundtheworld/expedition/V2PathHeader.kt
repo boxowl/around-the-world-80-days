@@ -76,6 +76,7 @@ internal fun V2PathHeader(
     realKm: Double,
     day: Long,
     steps: Long?,
+    onShowWeek: (() -> Unit)?,
     onSelectStop: (String) -> Unit,
 ) {
     val fontScale = LocalDensity.current.fontScale
@@ -175,9 +176,17 @@ internal fun V2PathHeader(
         Text(steps?.let(::formatJourneySteps) ?: "Нет данных", color = ExpeditionGold,
             fontFamily = FontFamily.Serif, fontSize = counterSize, lineHeight = counterSize * 1.15f,
             textAlign = TextAlign.Center)
+        if (onShowWeek != null) {
+            val inset = if (alongside) Modifier else Modifier.padding(
+                start = 20.dp, end = 20.dp, bottom = if (largeText) 10.dp else 5.dp,
+            )
+            TextButton(onClick = onShowWeek, modifier = inset) {
+                Text("Шаги за неделю ↓", color = ExpeditionGold, textAlign = TextAlign.Center)
+            }
+        }
     }
     if (alongside) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(0.58f)) { artwork() }
             Column(Modifier.weight(0.42f), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (position == null) globeTitle()

@@ -977,15 +977,28 @@ private fun Ctx.seg3Calais(layer: SceneLayer) {
     when (layer) {
         SceneLayer.FAR -> {
             roofsW(layer, a3 + 0.3f, a4 + 0.3f, 0.63f, 0.05f, far, seed = 21, chimneys = false)
-            // Belfry over the rooftops; it also covers the Channel's right end.
-            d.drawRect(far, topLeft = Offset(sx(a3 + 0.52f, layer) - h * 0.015f, 0.46f * h),
-                size = Size(h * 0.03f, 0.17f * h))
+            val tower = sx(a3 + 0.52f, layer)
+            fun tier(y: Float, width: Float, height: Float, color: Color = far) {
+                d.drawRect(color, Offset(tower - width * h / 2, y * h), Size(width * h, height * h))
+            }
+            tier(0.46f, 0.03f, 0.17f)
+            tier(0.472f, 0.044f, 0.008f)
+            tier(0.439f, 0.036f, 0.034f)
+            val opening = lerp(p.skyBottom, p.light, p.lightAlpha)
+            for (side in listOf(-1f, 1f)) {
+                val x = tower + side * h * 0.008f
+                d.drawLine(opening, Offset(x, h * 0.45f), Offset(x, h * 0.463f),
+                    strokeWidth = h * 0.008f, cap = StrokeCap.Round, alpha = 0.72f)
+            }
             d.drawPath(Path().apply {
-                moveTo(sx(a3 + 0.52f, layer) - h * 0.02f, 0.46f * h)
-                lineTo(sx(a3 + 0.52f, layer), 0.42f * h)
-                lineTo(sx(a3 + 0.52f, layer) + h * 0.02f, 0.46f * h)
+                moveTo(tower - h * 0.025f, 0.442f * h)
+                lineTo(tower - h * 0.009f, 0.418f * h)
+                lineTo(tower, 0.385f * h)
+                lineTo(tower + h * 0.009f, 0.418f * h)
+                lineTo(tower + h * 0.025f, 0.442f * h)
                 close()
             }, far)
+            d.drawCircle(far, h * 0.005f, Offset(tower, 0.388f * h))
             birdsW(layer, a3 + 0.1f, a3 + 0.6f, seed = 7)
         }
         SceneLayer.MID -> {
@@ -998,10 +1011,36 @@ private fun Ctx.seg3Calais(layer: SceneLayer) {
                     d.drawLine(mid, Offset(x, 0.655f * h), Offset(x, 0.72f * h), strokeWidth = 0.009f * h)
                 }
             }
-            d.crane(sx(a3 + 0.15f, layer), 0.66f * h, 0.16f * h, mid)
-            d.crane(sx(a3 + 0.5f, layer), 0.66f * h, 0.13f * h, mid)
-            d.drawRect(mid, topLeft = Offset(sx(a3 + 0.6f, layer), 0.6f * h),
-                size = Size((a3 + 1.0f - (a3 + 0.6f)) * h * layer.parallax, 0.06f * h))
+            fun dockCrane(wx: Float, height: Float) {
+                val x = sx(wx, layer)
+                val rise = height * h
+                val top = 0.66f * h - rise
+                fun point(dx: Float, dy: Float) = Offset(x + dx * rise, top + dy * rise)
+                d.crane(x, 0.66f * h, rise, mid)
+                // Tension stays, counterweight and a suspended cargo block.
+                d.drawLine(mid, point(-0.34f, 0f), point(0f, -0.29f), 0.022f * rise)
+                d.drawLine(mid, point(0f, -0.29f), point(0.49f, 0f), 0.022f * rise)
+                d.drawLine(mid, point(0f, -0.31f), point(0f, 0f), 0.036f * rise)
+                d.drawRect(mid, point(-0.35f, 0f), Size(0.19f * rise, 0.11f * rise))
+                d.drawLine(mid, point(0.4f, 0.19f), point(0.4f, 0.43f), 0.019f * rise)
+                d.drawCircle(mid, 0.047f * rise, point(0.4f, 0.44f))
+                d.drawRect(mid, point(-0.14f, 0.22f), Size(0.24f * rise, 0.2f * rise))
+                d.drawRect(far, point(-0.09f, 0.25f), Size(0.14f * rise, 0.085f * rise))
+                d.drawLine(mid, point(0f, 0.42f), point(-0.17f, 1f), 0.043f * rise)
+            }
+            dockCrane(a3 + 0.15f, 0.16f)
+            dockCrane(a3 + 0.5f, 0.13f)
+            val quay = sx(a3 + 0.6f, layer)
+            val end = sx(a3 + 1f, layer)
+            d.drawRect(mid, Offset(quay, 0.6f * h), Size(end - quay, 0.06f * h))
+            d.drawLine(mid, Offset(quay, 0.59f * h), Offset(end, 0.59f * h), 0.004f * h)
+            repeat(8) { i ->
+                val x = sx(a3 + 0.62f + i * (0.36f / 7f), layer)
+                d.drawLine(mid, Offset(x, 0.585f * h), Offset(x, 0.602f * h), 0.005f * h)
+                if (i % 3 == 0 || i == 7) {
+                    d.drawLine(mid, Offset(x, 0.655f * h), Offset(x, 0.72f * h), 0.01f * h)
+                }
+            }
             pierLightsW(layer, a3 + 0.62f, a3 + 0.98f, 0.585f)
         }
         SceneLayer.NEAR -> {

@@ -82,9 +82,14 @@ internal fun V2PathHeader(
     val largeText = fontScale >= 1.5f
     val screen = LocalConfiguration.current
     val position = panoramaPosition(bookMeters / 1000.0)
-    val alongside = position != null && screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480
+    val alongside = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480
     val narrow = screen.screenWidthDp < 360 || alongside
     val compact = narrow || fontScale > 1.2f
+    val globeTitle: @Composable () -> Unit = {
+        Text("Путь вокруг света", fontFamily = FontFamily.Serif,
+            fontSize = if (alongside && largeText) 17.sp else 21.sp,
+            textAlign = TextAlign.Center)
+    }
     val artwork: @Composable () -> Unit = {
         if (position != null) {
             val fraction = if (largeText) 0.38f else 0.48f
@@ -143,8 +148,11 @@ internal fun V2PathHeader(
                 }
             }
         } else {
-            Text("Путь вокруг света", fontFamily = FontFamily.Serif, fontSize = 21.sp)
-            V2GlobeMap(bookMeters, false, onSelectStop)
+            if (!alongside) globeTitle()
+            // Constrain the globe and its touch targets together.
+            Box(if (alongside) Modifier.fillMaxWidth().height(220.dp) else Modifier) {
+                V2GlobeMap(bookMeters, false, onSelectStop)
+            }
         }
     }
     val counter: @Composable () -> Unit = {
@@ -166,6 +174,7 @@ internal fun V2PathHeader(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(0.58f)) { artwork() }
             Column(Modifier.weight(0.42f), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (position == null) globeTitle()
                 counter()
             }
         }

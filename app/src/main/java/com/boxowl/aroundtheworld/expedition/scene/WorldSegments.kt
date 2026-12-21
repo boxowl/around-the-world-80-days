@@ -972,6 +972,14 @@ private fun Ctx.seg2Dover(layer: SceneLayer) {
     }
 }
 
+private fun Ctx.quayCargo(wx: Float) {
+    d.bales(
+        sx(wx, SceneLayer.NEAR), gy(wx),
+        color = if (pairedTravellers) lerp(p.mid, p.light, 0.21f) else p.near,
+        binding = if (pairedTravellers) p.near else null,
+    )
+}
+
 private fun Ctx.seg3Calais(layer: SceneLayer) {
     val a3 = anchor(3)
     val a4 = anchor(4)
@@ -1053,9 +1061,7 @@ private fun Ctx.seg3Calais(layer: SceneLayer) {
             d.steamer(sx(a3 + 0.1f, layer), sx(a3 + 0.78f, layer), 0.69f * h, ship, p, 1f, seed = a3 + 0.1f)
             d.lamppost(sx(a3 + 0.14f, layer), gy(a3 + 0.14f), 0.12f * h, near, p, 1f)
             d.lamppost(sx(a3 + 0.9f, layer), gy(a3 + 0.9f), 0.12f * h, near, p, 1f)
-            d.bales(sx(a3 + 0.32f, layer), gy(a3 + 0.32f),
-                color = if (pairedTravellers) lerp(mid, p.light, 0.21f) else near,
-                binding = if (pairedTravellers) near else null)
+            quayCargo(a3 + 0.32f)
         }
     }
 }
@@ -1521,9 +1527,10 @@ private fun Ctx.seg7Brindisi(layer: SceneLayer) {
                 0.3f * p.lightAlpha.coerceAtLeast(0.2f))
             // The gangway itself: planks on piles, meeting the deck at a8.
             gangwayW(rampStart, a8, near)
-            d.bales(sx(a7 + 0.15f, layer), gy(a7 + 0.15f), near)
+            if (!pairedTravellers) quayCargo(a7 + 0.15f)
             d.lamppost(sx(a7 + 0.25f, layer), gy(a7 + 0.25f), 0.13f * h, near, p, 1f)
             d.lamppost(sx(a7 + 0.6f, layer), gy(a7 + 0.6f), 0.12f * h, near, p, 1f)
+            if (pairedTravellers) quayCargo(a7 + 0.15f)
         }
     }
 }

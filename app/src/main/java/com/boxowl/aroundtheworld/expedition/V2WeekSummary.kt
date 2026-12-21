@@ -1,6 +1,7 @@
 package com.boxowl.aroundtheworld.expedition
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -173,6 +174,19 @@ internal fun WeeklySteps(
     var focused by key(expeditionId, week.firstDay, today) {
         rememberSaveable { mutableStateOf<LocalDate?>(null) }
     }
+    val caption: @Composable () -> Unit = {
+        val detail = focused?.let { day ->
+            val value = stepsByDay[day]?.let(::formatJourneySteps) ?: "нет данных"
+            "Шаги за ${date.format(day)} — $value"
+        }
+        Text(
+            detail ?: if (week.knownDays < week.windowDays) "Выберите день. Прочерк — нет данных."
+                else "Выберите день на графике",
+            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (detail == null) ExpeditionMuted else ExpeditionGold,
+        )
+    }
     val chart: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             days.forEach { day ->
@@ -183,7 +197,11 @@ internal fun WeeklySteps(
                 val value = count?.let(::formatJourneySteps) ?: "нет данных"
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (isFocused) ExpeditionSurfaceRaised else Color.Transparent)
+                        .then(
+                            if (isFocused) Modifier.background(ExpeditionSurfaceRaised)
+                                .border(1.dp, ExpeditionGold, RoundedCornerShape(12.dp))
+                            else Modifier
+                        )
                         .clickable(
                             role = Role.Button,
                             onClickLabel = if (isFocused) "Снять выделение" else "Показать шаги за день",
@@ -223,17 +241,7 @@ internal fun WeeklySteps(
                 }
             }
         }
-        val detail = focused?.let { day ->
-            val value = stepsByDay[day]?.let(::formatJourneySteps) ?: "нет данных"
-            "Шаги за ${date.format(day)} — $value"
-        }
-        Text(
-            detail ?: if (week.knownDays < week.windowDays) "Выберите день. Прочерк — нет данных."
-                else "Выберите день на графике",
-            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (detail == null) ExpeditionMuted else ExpeditionGold,
-        )
+        if (alongside) caption()
     }
     val toggle: @Composable () -> Unit = {
         TextButton(onClick = {
@@ -313,7 +321,11 @@ internal fun WeeklySteps(
                 }
             }
         } else if (!alongside) {
-            if (week.knownDays > 0) chart()
+            if (week.knownDays > 0) {
+                // In portrait the bottom of the chart can sit just below the viewport after rotation.
+                caption()
+                chart()
+            }
             toggle()
         }
     }

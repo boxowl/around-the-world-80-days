@@ -93,7 +93,14 @@ internal fun V2PathHeader(
     val artwork: @Composable () -> Unit = {
         if (position != null) {
             val fraction = if (largeText) 0.38f else 0.48f
-            val height = (screen.screenHeightDp.dp * fraction).coerceIn(220.dp, 540.dp)
+            val screenHeight = screen.screenHeightDp.dp
+            // Leave room for both distance rows, the week link and navigation on short phones.
+            val preferred = screenHeight * fraction
+            val height = if (!narrow && !largeText && screen.screenWidthDp < screen.screenHeightDp) {
+                preferred.coerceAtMost(screenHeight - 354.dp)
+            } else {
+                preferred
+            }.coerceIn(220.dp, 540.dp)
             SeamlessJourneyCanvas(
                 targetPosition = position,
                 description = sceneDescriptionAt(position),

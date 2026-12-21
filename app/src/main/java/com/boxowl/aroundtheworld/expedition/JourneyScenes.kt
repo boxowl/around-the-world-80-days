@@ -458,18 +458,39 @@ internal fun DrawScope.lighthouse(
 }
 
 internal fun DrawScope.clockTower(x: Float, gy: Float, hgt: Float, color: Color, p: ScenePalette, a: Float) {
-    val wd = hgt * 0.16f
-    drawRect(color, topLeft = Offset(x - wd / 2, gy - hgt), size = Size(wd, hgt))
+    val wd = hgt * 0.19f
+    val top = gy - hgt
+    val trim = lerp(color, p.mid, 0.55f)
+    fun tier(y: Float, width: Float, height: Float, ink: Color = color) {
+        drawRect(ink, Offset(x - width * wd / 2f, top + y * wd), Size(width * wd, height * wd))
+    }
+    drawRect(color, Offset(x - wd / 2, top), Size(wd, hgt))
+    tier(-0.45f, 0.78f, 0.48f)
+    tier(-0.05f, 1.24f, 0.13f, trim)
+    tier(0.35f, 1.17f, 1.19f)
+    tier(1.51f, 1.23f, 0.11f, trim)
+    for (side in listOf(-1f, 1f)) {
+        val edge = x + side * wd * 0.51f
+        drawLine(trim, Offset(edge, top - wd * 0.26f), Offset(edge, top + wd * 0.35f), wd * 0.09f)
+        val rib = x + side * wd * 0.33f
+        drawLine(trim, Offset(rib, top + wd * 1.64f), Offset(rib, gy), wd * 0.08f)
+    }
     val roof = Path().apply {
-        moveTo(x - wd * 0.7f, gy - hgt)
-        lineTo(x, gy - hgt - hgt * 0.18f)
-        lineTo(x + wd * 0.7f, gy - hgt)
+        moveTo(x - wd * 0.52f, top - wd * 0.4f)
+        lineTo(x - wd * 0.14f, top - wd * 1.02f)
+        lineTo(x, top - wd * 1.66f)
+        lineTo(x + wd * 0.14f, top - wd * 1.02f)
+        lineTo(x + wd * 0.52f, top - wd * 0.4f)
         close()
     }
-    drawPath(roof, color)
-    val clockColor = if (p.lightAlpha > 0f) p.light else lerp(color, Color.White, 0.35f)
-    val clockAlpha = if (p.lightAlpha > 0f) p.lightAlpha * a else a
-    drawCircle(clockColor, wd * 0.28f, Offset(x, gy - hgt * 0.82f), alpha = clockAlpha)
+    drawPath(roof, trim)
+    val dial = Offset(x, gy - hgt * 0.82f)
+    val face = lerp(lerp(color, Color.White, 0.65f), p.light, p.lightAlpha)
+    drawCircle(trim, wd * 0.55f, dial)
+    drawCircle(face, wd * 0.45f, dial, alpha = a)
+    // The station and the distant tower both show ten o'clock.
+    drawLine(trim, dial, dial - Offset(wd * 0.2f, wd * 0.12f), wd * 0.09f, StrokeCap.Round)
+    drawLine(trim, dial, dial - Offset(0f, wd * 0.34f), wd * 0.08f, StrokeCap.Round)
 }
 
 internal fun DrawScope.crane(x: Float, gy: Float, hgt: Float, color: Color) {

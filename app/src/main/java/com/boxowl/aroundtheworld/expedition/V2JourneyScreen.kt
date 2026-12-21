@@ -249,7 +249,12 @@ internal fun V2JourneyScreen(
                     val startDate = Instant.parse(row.startedAt).atZone(zone).toLocalDate()
                     val weekTarget = remember { BringIntoViewRequester() }
                     val pathScope = rememberCoroutineScope()
-                    V2PathHeader(confirmedBookMeters, realKm, calendar.dayNumber, todaySteps) {
+                    V2PathHeader(
+                        confirmedBookMeters, realKm, calendar.dayNumber, todaySteps,
+                        onShowWeek = if (today >= startDate) {
+                            { pathScope.launch { weekTarget.bringIntoView() } }
+                        } else null,
+                    ) {
                         browseBookMeters = null
                         openStopOnMap(it)
                     }
@@ -258,11 +263,6 @@ internal fun V2JourneyScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(if (largeText) 10.dp else 5.dp),
                     ) {
-                        if (today >= startDate) {
-                            TextButton(onClick = { pathScope.launch { weekTarget.bringIntoView() } }) {
-                                Text("Шаги за неделю ↓", color = ExpeditionGold, textAlign = TextAlign.Center)
-                            }
-                        }
                         val hasReadings = snapshot.ledger.confirmedMetersByDay.isNotEmpty()
                         val needsAccess = !current.syncing && sync == V2SyncResult.PermissionRequired
                         if (!hasReadings) {

@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.style.LineBreak
 import com.boxowl.aroundtheworld.ExpeditionBackground
@@ -263,6 +264,33 @@ internal fun JourneyTicket(heading: String, route: String, modifier: Modifier = 
         Text(route, Modifier.padding(horizontal = 16.dp), color = paperInk,
             fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
             style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading))
+    }
+}
+
+@Composable
+internal fun SealedChapter(stamp: StampId) {
+    Column(
+        Modifier.fillMaxWidth().paper(top = false).padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxWidth().height(54.dp)) {
+                val flap = Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(center.x, center.y + 8.dp.toPx())
+                    lineTo(size.width, 0f)
+                }
+                drawPath(flap, paperInk.copy(alpha = 0.08f))
+                drawPath(flap, paperInk.copy(alpha = 0.42f), style = Stroke(1.dp.toPx()))
+                drawCircle(Color(0xFFF4E2BC), 26.dp.toPx())
+            }
+            CitySeal(stamp, granted = false, diameter = 50.dp)
+        }
+        Text("Запись главы", Modifier.semantics { heading() },
+            fontFamily = FontFamily.Serif, color = paperInk, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleLarge)
+        Text("Запись пока закрыта.", color = paperInk, textAlign = TextAlign.Center)
     }
 }
 

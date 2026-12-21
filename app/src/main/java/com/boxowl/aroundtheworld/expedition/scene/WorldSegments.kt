@@ -918,6 +918,29 @@ private fun Ctx.seg2Dover(layer: SceneLayer) {
             cliff.close()
             d.drawPath(cliff, chalk)
             d.clipPath(cliff) {
+                // Each fissure stays attached to the same part of the cliff during a pan.
+                val faces = Path()
+                val shadows = Path()
+                for (i in 1..8) {
+                    val f = (i + hash(47, i, 3.2) * 0.45f) / 10f
+                    val x = sx(x0c + (x1c - x0c) * f, layer)
+                    val top = gyPx - crestH(f) * h
+                    val width = h * (0.014f + 0.03f * hash(47, i, 6.1))
+                    val ledge = top + (gyPx - top) * (0.32f + 0.4f * hash(47, i, 8.3))
+                    faces.moveTo(x, top)
+                    faces.lineTo(x + width, top - h * 0.018f)
+                    faces.lineTo(x + width * 0.65f, ledge)
+                    faces.lineTo(x - width * 0.45f, gyPx)
+                    faces.lineTo(x + width * 0.18f, ledge)
+                    faces.close()
+                    shadows.moveTo(x, top)
+                    shadows.lineTo(x + width * 0.18f, ledge)
+                    shadows.lineTo(x - width * 0.45f, gyPx)
+                    shadows.lineTo(x - width * 0.33f, ledge)
+                    shadows.close()
+                }
+                d.drawPath(faces, lerp(chalk, p.skyBottom, 0.64f))
+                d.drawPath(shadows, lerp(chalk, far, 0.53f))
                 // Chalk strata following the crest, slightly undulating.
                 val strataCol = lerp(chalk, far, 0.4f)
                 for (level in listOf(0.32f, 0.56f, 0.8f)) {

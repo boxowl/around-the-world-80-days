@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.boxowl.aroundtheworld.expedition.credit.BOOK_METERS_PER_REAL_METER
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,8 +77,10 @@ internal fun V2PathHeader(
     steps: Long?,
     onSelectStop: (String) -> Unit,
 ) {
-    val largeText = LocalDensity.current.fontScale >= 1.5f
+    val fontScale = LocalDensity.current.fontScale
+    val largeText = fontScale >= 1.5f
     val narrow = LocalConfiguration.current.screenWidthDp < 360
+    val compact = narrow || fontScale > 1.2f
     val position = panoramaPosition(bookMeters / 1000.0)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (position != null) {
@@ -121,8 +125,10 @@ internal fun V2PathHeader(
                         fontFamily = FontFamily.Serif, fontSize = if (narrow && largeText) 17.sp else 21.sp,
                         lineHeight = 26.sp, textAlign = TextAlign.Center, color = Color.White)
                     if (!largeText && position > JourneyBrowse.BROWSE_EPSILON) {
-                        Text("Смахните вправо, чтобы оглянуться", Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = 6.dp), color = ExpeditionMuted, fontSize = 12.sp,
+                        Text(
+                            if (compact) "Смахните вправо" else "Смахните вправо, чтобы оглянуться",
+                            Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp).padding(bottom = 6.dp),
+                            color = ExpeditionMuted, fontSize = 12.sp,
                             textAlign = TextAlign.Center)
                     }
                 }
@@ -131,9 +137,10 @@ internal fun V2PathHeader(
             Text("Путь вокруг света", fontFamily = FontFamily.Serif, fontSize = 21.sp)
             V2GlobeMap(bookMeters, false, onSelectStop)
         }
-        val label = if (largeText) "День $day • Шаги сегодня" else "ДЕНЬ $day    ·    ШАГИ СЕГОДНЯ"
-        Text(label, color = ExpeditionMuted, fontSize = 12.sp,
-            letterSpacing = if (largeText) 0.sp else 2.sp, textAlign = TextAlign.Center)
+        val label = if (compact) "День $day • Шаги сегодня" else "ДЕНЬ $day    ·    ШАГИ СЕГОДНЯ"
+        Text(label, Modifier.padding(horizontal = 14.dp), color = ExpeditionMuted, fontSize = 12.sp,
+            lineHeight = 16.sp, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
+            letterSpacing = if (compact) 0.sp else 2.sp, textAlign = TextAlign.Center)
         val counterSize = when {
             steps == null -> 30.sp
             largeText -> 42.sp

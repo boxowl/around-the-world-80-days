@@ -1248,12 +1248,18 @@ private fun Ctx.alpineRailway(portal: Float, end: Float) {
     d.drawRect(stone, Offset(cx - 0.1f * h, spring - 0.092f * h),
         Size(0.2f * h, bottom - spring + 0.092f * h))
     d.drawRect(rim, Offset(cx - 0.108f * h, spring - 0.098f * h), Size(0.216f * h, 0.011f * h))
-    d.drawPath(Path().apply {
-        moveTo(cx - r, rail)
-        arcTo(Rect(cx - r, spring - r, cx + r, spring + r), 180f, 180f, false)
-        lineTo(cx + r, rail)
-        close()
-    }, lerp(p.near, Color.Black, 0.62f))
+    val tunnel = lerp(p.near, Color.Black, 0.62f)
+    fun opening(x: Float, radius: Float, sill: Float, color: Color) {
+        d.drawPath(Path().apply {
+            moveTo(x - radius, sill)
+            arcTo(Rect(x - radius, spring - radius, x + radius, spring + radius), 180f, 180f, false)
+            lineTo(x + radius, sill)
+            close()
+        }, color)
+    }
+    opening(cx, r, rail, lerp(tunnel, stone, 0.38f))
+    opening(cx - r * 0.12f, r * 0.8f, rail, lerp(tunnel, stone, 0.17f))
+    opening(cx - r * 0.22f, r * 0.6f, rail, tunnel)
     d.drawArc(rim, 180f, 180f, false, Offset(cx - r, spring - r),
         Size(2 * r, 2 * r), style = Stroke(0.013f * h))
     for (side in listOf(-1f, 1f)) {
@@ -1262,8 +1268,32 @@ private fun Ctx.alpineRailway(portal: Float, end: Float) {
         d.drawRect(rim, Offset(x - h * 0.014f, spring), Size(0.028f * h, 0.011f * h))
     }
     d.drawRect(stone, Offset(cx, rail), Size(right - cx, bottom - rail))
-    d.drawLine(p.near, Offset(cx, rail), Offset(right, rail), 0.009f * h)
-    d.drawLine(rim, Offset(cx, rail - 0.005f * h), Offset(right, rail - 0.005f * h), 0.004f * h)
+    val ballast = Path().apply {
+        moveTo(cx - 0.015f * h, rail - 0.037f * h)
+        quadraticTo(cx - 0.015f * h, rail - 0.017f * h, cx + r, rail - 0.017f * h)
+        lineTo(right, rail - 0.017f * h)
+        lineTo(right, rail)
+        lineTo(cx - 0.03f * h, rail)
+        lineTo(cx - 0.03f * h, rail - 0.037f * h)
+        close()
+    }
+    d.drawPath(ballast, Brush.horizontalGradient(
+        0f to tunnel, 1f to stone, startX = cx - r * 0.5f, endX = cx + r,
+    ))
+    // Two rails converge in the shadow of the inner vault.
+    val track = Path().apply {
+        for (i in 0..1) {
+            val y = rail - (0.004f + i * 0.013f) * h
+            val start = cx - (0.03f - i * 0.015f) * h
+            moveTo(start, rail - 0.037f * h)
+            quadraticTo(start, y, cx + r, y)
+            lineTo(right, y)
+        }
+    }
+    d.drawPath(track, p.near, style = Stroke(0.008f * h))
+    d.drawPath(track, Brush.horizontalGradient(
+        0f to tunnel, 1f to lerp(rim, p.skyBottom, 0.24f), startX = cx - r * 0.5f, endX = cx + r,
+    ), style = Stroke(0.0035f * h))
 }
 
 private fun Ctx.seg5Alps(layer: SceneLayer) {

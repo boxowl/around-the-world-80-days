@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,85 +71,122 @@ internal fun V2PassportPage(
     val nameStyle = MaterialTheme.typography.titleLarge.copy(
         fontFamily = FontFamily.Serif, lineBreak = LineBreak.Heading,
     )
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Паспорт экспедиции", fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.headlineMedium)
-        Text("Получено штампов: ${passport.granted.size}\u00a0из\u00a0${StampId.entries.size}",
-            color = ExpeditionGold, textAlign = TextAlign.Center)
-    }
+    val screen = LocalConfiguration.current
+    val wide = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480 && !largeText
     val spreads = remember { StampId.entries.chunked(2) }
     val pager = rememberPagerState(pageCount = { spreads.size })
     val scope = rememberCoroutineScope()
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val page = pager.currentPage
-        TextButton(
-            enabled = page > 0,
-            onClick = { scope.launch { pager.animateScrollToPage(page - 1) } },
-            modifier = Modifier.semantics { contentDescription = "Предыдущий разворот" },
-        ) { Text("←", style = MaterialTheme.typography.titleLarge) }
-        Text(
-            "Разворот ${page + 1}\u00a0из\u00a0${spreads.size}",
-            Modifier.weight(1f).semantics { heading() },
-            textAlign = TextAlign.Center, color = ExpeditionGold,
-        )
-        TextButton(
-            enabled = page < spreads.lastIndex,
-            onClick = { scope.launch { pager.animateScrollToPage(page + 1) } },
-            modifier = Modifier.semantics { contentDescription = "Следующий разворот" },
-        ) { Text("→", style = MaterialTheme.typography.titleLarge) }
+    val title: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Паспорт экспедиции", fontFamily = FontFamily.Serif, textAlign = TextAlign.Center,
+                style = if (wide) nameStyle else MaterialTheme.typography.headlineMedium)
+            Text("Получено штампов: ${passport.granted.size}\u00a0из\u00a0${StampId.entries.size}",
+                color = ExpeditionGold, textAlign = TextAlign.Center)
+        }
+    }
+    val controls: @Composable (Modifier) -> Unit = { modifier ->
+        Row(
+            modifier,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val page = pager.currentPage
+            TextButton(
+                enabled = page > 0,
+                onClick = { scope.launch { pager.animateScrollToPage(page - 1) } },
+                modifier = Modifier.semantics { contentDescription = "Предыдущий разворот" },
+            ) { Text("←", style = MaterialTheme.typography.titleLarge) }
+            Text(
+                "Разворот ${page + 1}\u00a0из\u00a0${spreads.size}",
+                Modifier.weight(1f).semantics { heading() },
+                textAlign = TextAlign.Center, color = ExpeditionGold,
+            )
+            TextButton(
+                enabled = page < spreads.lastIndex,
+                onClick = { scope.launch { pager.animateScrollToPage(page + 1) } },
+                modifier = Modifier.semantics { contentDescription = "Следующий разворот" },
+            ) { Text("→", style = MaterialTheme.typography.titleLarge) }
+        }
+    }
+    if (wide) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            title(Modifier.weight(1f))
+            controls(Modifier.weight(1f))
+        }
+    } else {
+        title(Modifier.fillMaxWidth())
+        controls(Modifier.fillMaxWidth())
     }
     HorizontalPager(
         state = pager, modifier = Modifier.fillMaxWidth(), pageSpacing = 16.dp,
         verticalAlignment = Alignment.Top,
     ) { page ->
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF653D29)).padding(4.dp),
-        ) {
-            spreads[page].forEachIndexed { index, stamp ->
-                if (index > 0) PassportBinding()
-                val granted = stamp in passport.granted
-                val name = stampName(stamp)
-                val visibleName = name.replace("-", "-\u200B").replace(" · ", "\u00A0·\u00A0")
-                val details: @Composable () -> Unit = {
-                    Text(visibleName, Modifier.clearAndSetSemantics { text = AnnotatedString(name) },
-                        style = nameStyle, textAlign = TextAlign.Center, color = paperInk)
-                    Text(
-                        if (granted) passport.granted[stamp]?.let(format::format) ?: "дата неизвестна"
-                        else "впереди",
-                        color = if (granted) stampInk else paperInk,
-                    )
-                    TextButton(
-                        onClick = { openMap(stamp) },
-                        modifier = Modifier.semantics {
-                            stateDescription = if (granted) "Штамп получен" else "Штамп впереди"
-                        },
-                    ) {
-                        Text("На карте: $visibleName",
-                            Modifier.clearAndSetSemantics { text = AnnotatedString("На карте: $name") },
-                            color = linkInk, textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading))
+        val cover = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF653D29)).padding(4.dp)
+        val stamps = spreads[page]
+        val leaf: @Composable (StampId, Modifier) -> Unit = { stamp, modifier ->
+            val granted = stamp in passport.granted
+            val name = stampName(stamp)
+            val visibleName = name.replace("-", "-\u200B").replace(" · ", "\u00A0·\u00A0")
+            val details: @Composable () -> Unit = {
+                Text(visibleName, Modifier.clearAndSetSemantics { text = AnnotatedString(name) },
+                    style = nameStyle, textAlign = TextAlign.Center, color = paperInk)
+                Text(
+                    if (granted) passport.granted[stamp]?.let(format::format) ?: "дата неизвестна"
+                    else "впереди",
+                    color = if (granted) stampInk else paperInk,
+                )
+                TextButton(
+                    onClick = { openMap(stamp) },
+                    modifier = Modifier.semantics {
+                        stateDescription = if (granted) "Штамп получен" else "Штамп впереди"
+                    },
+                ) {
+                    Text("На карте: $visibleName",
+                        Modifier.clearAndSetSemantics { text = AnnotatedString("На карте: $name") },
+                        color = linkInk, textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading))
+                }
+            }
+            BoxWithConstraints(modifier.padding(if (wide) 10.dp else 14.dp)) {
+                // A long city name needs room beside the 80 dp seal and 12 dp gutter.
+                val room = constraints.maxWidth - with(LocalDensity.current) { 92.dp.roundToPx() }
+                // Keep both seals aligned when only one city needs a full line.
+                val stack = largeText || (if (wide) stamps else listOf(stamp)).any {
+                    measurer.measure(stampName(it), style = nameStyle).size.width > room
+                }
+                if (stack) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CitySeal(stamp, granted) { openMap(stamp) }
+                        details()
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        CitySeal(stamp, granted) { openMap(stamp) }
+                        Column(Modifier.weight(1f)) { details() }
                     }
                 }
-                BoxWithConstraints(Modifier.fillMaxWidth().paper(index == 0).padding(14.dp)) {
-                    // A long city name needs room beside the 80 dp seal and 12 dp gutter.
-                    val room = constraints.maxWidth - with(LocalDensity.current) { 92.dp.roundToPx() }
-                    if (largeText || measurer.measure(name, style = nameStyle).size.width > room) {
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            CitySeal(stamp, granted) { openMap(stamp) }
-                            details()
-                        }
-                    } else {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            CitySeal(stamp, granted) { openMap(stamp) }
-                            Column(Modifier.weight(1f)) { details() }
-                        }
-                    }
+            }
+        }
+        if (wide && stamps.size == 2) {
+            Box(cover) {
+                // Both sheets run the full height of the taller stamp, even when a name wraps.
+                Row(Modifier.matchParentSize()) {
+                    Box(Modifier.weight(1f).fillMaxHeight().paper(true))
+                    PassportBinding(vertical = true)
+                    Box(Modifier.weight(1f).fillMaxHeight().paper(false))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    stamps.forEach { leaf(it, Modifier.weight(1f)) }
+                }
+            }
+        } else {
+            Column(cover) {
+                stamps.forEachIndexed { index, stamp ->
+                    if (index > 0) PassportBinding(vertical = false)
+                    leaf(stamp, Modifier.fillMaxWidth().paper(index == 0))
                 }
             }
         }
@@ -156,22 +197,26 @@ internal fun V2PassportPage(
 }
 
 @Composable
-private fun PassportBinding() {
-    Canvas(Modifier.fillMaxWidth().height(7.dp)) {
+private fun PassportBinding(vertical: Boolean) {
+    val strip = if (vertical) Modifier.fillMaxHeight().width(7.dp) else Modifier.fillMaxWidth().height(7.dp)
+    Canvas(strip) {
+        val length = if (vertical) size.height else size.width
+        fun point(along: Float, across: Float = 0f) =
+            if (vertical) Offset(center.x + across, along) else Offset(along, center.y + across)
         val margin = 12.dp.toPx()
-        val span = size.width - 2 * margin
+        val span = length - 2 * margin
         if (span <= 0f) return@Canvas
         val stitches = (span / 12.dp.toPx()).toInt().coerceAtLeast(1)
         val pitch = span / stitches
         val leather = Color(0xFF341E14)
         val thread = Color(0xFFEAC791)
-        drawLine(leather, Offset(0f, center.y), Offset(size.width, center.y), 2.dp.toPx())
+        drawLine(leather, point(0f), point(length), 2.dp.toPx())
         for (i in 0..stitches) {
-            val hole = Offset(margin + i * pitch, center.y)
-            drawCircle(leather, 1.65.dp.toPx(), hole)
+            val along = margin + i * pitch
+            drawCircle(leather, 1.65.dp.toPx(), point(along))
             if (i < stitches) {
-                val start = hole + Offset(pitch * 0.1f, 0.35.dp.toPx())
-                val end = hole + Offset(pitch * 0.9f, -0.35.dp.toPx())
+                val start = point(along + pitch * 0.1f, 0.35.dp.toPx())
+                val end = point(along + pitch * 0.9f, -0.35.dp.toPx())
                 drawLine(thread, start, end, 1.1.dp.toPx(), cap = StrokeCap.Round)
             }
         }

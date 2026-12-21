@@ -322,15 +322,29 @@ internal fun ChapterLeaf(stamp: StampId, date: String?, body: String) {
 private fun CitySeal(stamp: StampId, granted: Boolean, diameter: Dp = 80.dp, onOpen: (() -> Unit)? = null) {
     val mark = remember(stamp) { PathParser().parsePathString(stamp.drawing()).toPath() }
     val ink = if (granted) stampInk else paperInk.copy(alpha = 0.62f)
+    val rim = remember(granted) {
+        if (granted) Stroke(3f) else Stroke(
+            width = 1.8f,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.2f, 4.1f)),
+        )
+    }
+    val ornament = remember {
+        PathParser().parsePathString(
+            "M50 77L54 81L50 85L46 81Z M31 76Q37 78 44 81Q36 82 31 76Z " +
+                "M69 76Q63 78 56 81Q64 82 69 76Z"
+        ).toPath()
+    }
     // The adjacent named button exposes the same action to accessibility services.
     val action = if (onOpen == null) Modifier else Modifier.clearAndSetSemantics {}.clickable(onClick = onOpen)
     Canvas(Modifier.size(diameter).then(action)) {
         scale(size.minDimension / 100f, pivot = Offset.Zero) {
             val center = Offset(50f, 50f)
-            drawCircle(ink, 47f, center, style = Stroke(if (granted) 3f else 1.5f))
-            if (granted) drawCircle(ink, 42f, center, style = Stroke(1f))
+            drawCircle(ink, 47f, center, style = rim)
+            if (granted) {
+                drawCircle(ink, 42f, center, style = Stroke(1.3f))
+                drawPath(ornament, ink)
+            }
             drawPath(mark, ink, style = Stroke(2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawCircle(ink, 2f, Offset(50f, 82f))
         }
     }
 }
@@ -339,7 +353,7 @@ private fun CitySeal(stamp: StampId, granted: Boolean, diameter: Dp = 80.dp, onO
 // tower and closes with a flag so the two occurrences remain distinct.
 private fun StampId.drawing(): String = when (this) {
     StampId.LONDON_START -> "M25 72H75 M39 72V37H61V72 M35 37L50 21L65 37Z M50 21V15 " +
-        "M50 42A7 7 0 1 1 50 56A7 7 0 1 1 50 42 M50 45V49L54 51 M46 62V72 M54 62V72"
+        "M50 42A7 7 0 1 1 50 56A7 7 0 1 1 50 42 M50 45V49L46 47 M46 62V72 M54 62V72"
     StampId.SUEZ_FINISH -> "M19 61L39 30L58 61Z M39 30L46 61 M53 53L64 37L81 61H58 " +
         "M25 69Q31 65 37 69T49 69T61 69T73 69"
     StampId.BOMBAY_FINISH -> "M24 69H76 M29 69V41H71V69 M41 69V58Q50 42 59 58V69 " +

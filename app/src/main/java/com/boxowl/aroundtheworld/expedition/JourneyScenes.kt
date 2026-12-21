@@ -266,15 +266,24 @@ internal fun DrawScope.hero(x: Float, groundY: Float, p: ScenePalette, walkPhase
         close()
     }
     drawPath(coat, c)
-    // Arm reaching to the staff.
-    drawLine(c, Offset(x + s * 0.05f, body - s * 0.68f), Offset(x + s * 0.28f, body - s * 0.57f),
-        strokeWidth = s * 0.07f, cap = StrokeCap.Round)
+    // The hand and brass grip share the moving end of the cane.
+    val elbow = Offset(x + s * (0.13f - 0.06f * swing), body - s * (0.55f - 0.035f * swing))
+    drawLine(c, Offset(x + s * 0.04f, body - s * 0.74f), elbow,
+        strokeWidth = s * 0.09f, cap = StrokeCap.Round)
+    drawLine(c, elbow, staffTop, strokeWidth = s * 0.07f, cap = StrokeCap.Round)
+    drawCircle(c, s * 0.048f, staffTop)
+    drawCircle(p.light, s * 0.027f, staffTop + Offset(s * 0.014f, -s * 0.027f))
     // Shoulder bag hanging behind the back.
     drawOval(c, topLeft = Offset(x - s * 0.24f, body - s * 0.70f), size = Size(s * 0.15f, s * 0.22f))
-    // Head with a hat brim.
+    // High crown and narrow band distinguish Fogg from his companion's cap.
+    drawLine(c, Offset(x, body - s * 0.80f), Offset(x + s * 0.03f, body - s * 0.90f),
+        strokeWidth = s * 0.09f)
     drawCircle(c, radius = s * 0.085f, center = Offset(x + s * 0.03f, body - s * 0.92f))
-    drawLine(c, Offset(x - s * 0.06f, body - s * 0.97f), Offset(x + s * 0.14f, body - s * 0.955f),
-        strokeWidth = s * 0.045f, cap = StrokeCap.Round)
+    drawRect(c, Offset(x - s * 0.057f, body - s * 1.105f), Size(s * 0.175f, s * 0.145f))
+    drawLine(lerp(c, p.light, 0.48f), Offset(x - s * 0.057f, body - s * 0.996f),
+        Offset(x + s * 0.118f, body - s * 0.996f), strokeWidth = s * 0.023f)
+    drawLine(c, Offset(x - s * 0.096f, body - s * 0.965f), Offset(x + s * 0.16f, body - s * 0.965f),
+        strokeWidth = s * 0.04f, cap = StrokeCap.Round)
 }
 
 internal fun DrawScope.glow(x: Float, y: Float, r: Float, p: ScenePalette, a: Float) {

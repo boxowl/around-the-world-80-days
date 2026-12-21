@@ -315,8 +315,6 @@ internal fun V2JourneyScreen(
                     }
                 }
                 "map" -> {
-                    Text("Карта остановок", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                        fontFamily = FontFamily.Serif, style = MaterialTheme.typography.headlineMedium)
                     val mapScope = rememberCoroutineScope()
                     val cardTarget = remember { BringIntoViewRequester() }
                     val titleTarget = remember { BringIntoViewRequester() }
@@ -331,45 +329,69 @@ internal fun V2JourneyScreen(
                             }
                         }
                     }
-                    // Reserve the globe's height while the coastline loads above the selected card.
-                    Box(Modifier.fillMaxWidth().heightIn(min = 320.dp)) {
-                        V2GlobeMap(
-                            displayBookMeters,
-                            V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters),
-                            onSelectStop = ::selectStop,
-                        )
+                    val screen = LocalConfiguration.current
+                    val wideMap = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480
+                    val mapTitle: @Composable () -> Unit = {
+                        Text("Карта остановок", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                            fontFamily = FontFamily.Serif, style = if (wideMap) MaterialTheme.typography.titleLarge
+                                    else MaterialTheme.typography.headlineMedium)
                     }
-                    // A wrapping position label must not move the slider during a drag.
-                    GlobeScale(
-                        modifier = Modifier.semantics {
-                            contentDescription = "Позиция просмотра маршрута"
-                            stateDescription = "${preciseBookKm(displayBookMeters / 1000.0)} из ${preciseBookKm(confirmedBookMeters / 1000.0)} книжных километров"
-                        },
-                        value = if (confirmedBookMeters == 0L) 0f else displayBookMeters.toFloat() / confirmedBookMeters.toFloat(),
-                        onValueChange = { fraction ->
-                            browseBookMeters = V2BrowsePosition.fromFraction(fraction, confirmedBookMeters)
-                                .takeIf { it < confirmedBookMeters }
-                        },
-                        enabled = confirmedBookMeters > 0L,
-                    )
-                    val confirmed = preciseBookKm(confirmedBookMeters / 1000.0)
-                    val browsing = V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)
-                    val positionLabel = if (browsing) {
-                        val shown = preciseBookKm(displayBookMeters / 1000.0)
-                        "Просмотр прошлого: $shown книжных км из подтверждённых $confirmed км."
-                    } else {
-                        "Текущая позиция: $confirmed книжных км."
-                    }
-                    Text(
-                        positionLabel.keepMapUnitsTogether(largeText),
-                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(positionLabel) },
-                        textAlign = TextAlign.Center, color = ExpeditionGold,
-                        style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading),
-                    )
-                    if (browsing) {
-                        OutlinedButton(onClick = { browseBookMeters = null }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Вернуться к текущей", textAlign = TextAlign.Center)
+                    val globe: @Composable (Modifier) -> Unit = { modifier ->
+                        // Reserve the globe's height while the coastline loads above the selected card.
+                        Box(modifier) {
+                            V2GlobeMap(
+                                displayBookMeters,
+                                V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters),
+                                onSelectStop = ::selectStop,
+                            )
                         }
+                    }
+                    val scaleAndPosition: @Composable () -> Unit = {
+                        // A wrapping position label must not move the slider during a drag.
+                        GlobeScale(
+                            modifier = Modifier.semantics {
+                                contentDescription = "Позиция просмотра маршрута"
+                                stateDescription = "${preciseBookKm(displayBookMeters / 1000.0)} из ${preciseBookKm(confirmedBookMeters / 1000.0)} книжных километров"
+                            },
+                            value = if (confirmedBookMeters == 0L) 0f else displayBookMeters.toFloat() / confirmedBookMeters.toFloat(),
+                            onValueChange = { fraction ->
+                                browseBookMeters = V2BrowsePosition.fromFraction(fraction, confirmedBookMeters)
+                                    .takeIf { it < confirmedBookMeters }
+                            },
+                            enabled = confirmedBookMeters > 0L,
+                        )
+                        val confirmed = preciseBookKm(confirmedBookMeters / 1000.0)
+                        val browsing = V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)
+                        val positionLabel = if (browsing) {
+                            val shown = preciseBookKm(displayBookMeters / 1000.0)
+                            "Просмотр прошлого: $shown книжных км из подтверждённых $confirmed км."
+                        } else {
+                            "Текущая позиция: $confirmed книжных км."
+                        }
+                        Text(
+                            positionLabel.keepMapUnitsTogether(largeText),
+                            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(positionLabel) },
+                            textAlign = TextAlign.Center, color = ExpeditionGold,
+                            style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading),
+                        )
+                        if (browsing) {
+                            OutlinedButton(onClick = { browseBookMeters = null }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Вернуться к текущей", textAlign = TextAlign.Center)
+                            }
+                        }
+                    }
+                    if (wideMap) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            globe(Modifier.weight(1f).height(196.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                mapTitle()
+                                scaleAndPosition()
+                            }
+                        }
+                    } else {
+                        mapTitle()
+                        globe(Modifier.fillMaxWidth().heightIn(min = 320.dp))
+                        scaleAndPosition()
                     }
                     Text("Просмотр меняет только карту. Путь, штампы и открытые остановки сохраняются.",
                         color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium,

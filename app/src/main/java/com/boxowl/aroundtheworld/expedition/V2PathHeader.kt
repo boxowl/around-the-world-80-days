@@ -16,6 +16,7 @@ import com.boxowl.aroundtheworld.expedition.credit.BOOK_METERS_PER_REAL_METER
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -95,7 +96,8 @@ internal fun V2PathHeader(
                 darknessAtPosition = { viewed ->
                     DistanceLighting.darknessAtRealKm(viewedRealKm(viewed, position, realKm)).toFloat()
                 },
-                modifier = Modifier.fillMaxWidth().height(height),
+                // Keep water reflections from drawing over the day and step label.
+                modifier = Modifier.fillMaxWidth().height(height).clipToBounds(),
             ) { browsing, returnToPresent ->
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0f to Color.Black.copy(alpha = 0.62f), 0.24f to Color.Transparent,

@@ -1347,16 +1347,19 @@ private fun Ctx.turinPortico(turin: Float, port: Float) {
     val bottom = 0.72f * h
     val stone = lerp(p.near, p.mid, 0.45f)
     val trim = lerp(stone, p.light, 0.20f + 0.19f * p.lightAlpha)
+    val radius = 0.38f * bay
+    fun Path.vault(x: Float) {
+        cubicTo(x - radius, spring - 1.4f * radius, x + radius, spring - 1.4f * radius,
+            x + radius, spring)
+    }
     val arches = Path().apply {
         moveTo(left, top)
         lineTo(left, bottom)
         repeat(4) { i ->
             val x = left + (i + 0.5f) * bay
-            val radius = 0.38f * bay
             lineTo(x - radius, bottom)
             lineTo(x - radius, spring)
-            cubicTo(x - radius, spring - 1.4f * radius, x + radius, spring - 1.4f * radius,
-                x + radius, spring)
+            vault(x)
             lineTo(x + radius, bottom)
         }
         lineTo(right, bottom)
@@ -1366,12 +1369,38 @@ private fun Ctx.turinPortico(turin: Float, port: Float) {
     d.drawPath(arches, stone)
     d.drawLine(trim, Offset(left - 0.01f * h, top), Offset(right + 0.01f * h, top), 0.012f * h)
     d.drawLine(p.near, Offset(left, top + h * 0.04f), Offset(right, top + h * 0.04f), 0.009f * h)
+    val detail = lerp(stone, trim, 0.72f)
+    val glass = lerp(lerp(stone, p.skyBottom, 0.63f), p.light, p.lightAlpha)
+    val rims = Path().apply {
+        repeat(4) { i ->
+            val x = left + (i + 0.5f) * bay
+            moveTo(x - radius, spring)
+            vault(x)
+        }
+    }
+    d.drawPath(rims, p.near, style = Stroke(h * 0.012f))
+    d.drawPath(rims, detail, style = Stroke(h * 0.004f))
+    repeat(5) { i ->
+        val x = left + i * bay
+        d.drawRect(detail, Offset(x - 0.016f * h, spring), Size(0.032f * h, 0.008f * h))
+        d.drawLine(p.near, Offset(x, spring + 0.008f * h), Offset(x, bottom), 0.005f * h)
+    }
     repeat(4) { i ->
         val x = left + (i + 0.5f) * bay
         d.drawCircle(trim, 0.009f * h, Offset(x, top + 0.021f * h))
-        d.drawLine(p.near, Offset(x, spring - 0.045f * h), Offset(x, spring), 0.004f * h)
-        d.drawCircle(p.near, 0.012f * h, Offset(x, spring))
-        d.glow(x, spring, 0.008f * h, p, 1f)
+        fun point(dx: Float, dy: Float) = Offset(x + dx * h, spring + dy * h)
+        d.drawLine(p.near, point(0f, -0.045f), point(0f, -0.016f), 0.004f * h)
+        d.drawPath(Path().apply {
+            moveTo(x, spring - 0.025f * h)
+            lineTo(x + 0.018f * h, spring - 0.012f * h)
+            lineTo(x + 0.011f * h, spring + 0.016f * h)
+            lineTo(x - 0.011f * h, spring + 0.016f * h)
+            lineTo(x - 0.018f * h, spring - 0.012f * h)
+            close()
+        }, p.near)
+        d.drawRect(glass, point(-0.008f, -0.009f), Size(0.016f * h, 0.02f * h))
+        d.drawCircle(p.near, 0.005f * h, point(0f, 0.018f))
+        d.glow(x, spring, 0.01f * h, p, 1f)
     }
 
     val start = sx(turin + 0.6f, SceneLayer.NEAR)

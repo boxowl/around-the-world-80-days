@@ -105,7 +105,7 @@ internal fun V2PathHeader(
                 },
                 // Keep water reflections from drawing over the day and step label.
                 modifier = Modifier.fillMaxWidth().height(height).clipToBounds(),
-            ) { browsing, returnToPresent ->
+            ) { browsedLandmark, returnToPresent ->
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     0f to Color.Black.copy(alpha = 0.62f), 0.24f to Color.Transparent,
                     0.81f to Color.Transparent, 1f to ExpeditionBackground,
@@ -115,23 +115,22 @@ internal fun V2PathHeader(
                         0.82f to Color.Transparent, 1f to ExpeditionBackground,
                     )))
                 }
-                if (browsing) {
+                if (browsedLandmark != null) {
                     val panel = Modifier.align(Alignment.TopCenter).padding(6.dp)
                         .background(ExpeditionBackground.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 10.dp)
-                    val actions: @Composable () -> Unit = {
-                        Text("Просмотр пройденного", color = Color.White, fontSize = 12.sp,
+                    Column(panel.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Просмотр пройденного", color = ExpeditionMuted, fontSize = 12.sp,
+                            lineHeight = 16.sp, textAlign = TextAlign.Center)
+                        Text(browsedLandmark, color = Color.White, fontFamily = FontFamily.Serif,
+                            fontSize = if (largeText) 15.sp else 19.sp, lineHeight = 21.sp,
                             textAlign = TextAlign.Center)
-                        TextButton(onClick = returnToPresent) {
-                            Text("К текущей позиции", textAlign = TextAlign.Center)
-                        }
                     }
-                    if (narrow || LocalDensity.current.fontScale > 1f) {
-                        Column(panel.padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            actions()
-                        }
-                    } else {
-                        Row(panel, verticalAlignment = Alignment.CenterVertically) { actions() }
+                    TextButton(
+                        onClick = returnToPresent,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
+                        Text("К текущей позиции", textAlign = TextAlign.Center)
                     }
                 } else {
                     Text("Путь вокруг света", Modifier.align(Alignment.TopCenter)

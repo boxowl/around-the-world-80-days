@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.boxowl.aroundtheworld.expedition.FirstLegMapProjection
+import com.boxowl.aroundtheworld.expedition.JOURNEY_SCENES
 import com.boxowl.aroundtheworld.expedition.adjusted
 import com.boxowl.aroundtheworld.expedition.celestial
 import com.boxowl.aroundtheworld.expedition.celestialPosition
@@ -211,7 +212,7 @@ internal fun SeamlessJourneyCanvas(
     distanceDarkness: Float? = null,
     darknessAtPosition: ((Float) -> Float)? = null,
     showPassepartout: Boolean = false,
-    overlay: (@Composable BoxScope.(browsing: Boolean, returnToPresent: () -> Unit) -> Unit)? = null,
+    overlay: (@Composable BoxScope.(browsedLandmark: String?, returnToPresent: () -> Unit) -> Unit)? = null,
 ) {
     val resolver = LocalContext.current.contentResolver
     val reducedMotion = remember {
@@ -514,7 +515,9 @@ internal fun SeamlessJourneyCanvas(
             )
         }
         if (overlay != null) {
-            overlay(isBrowsing) { moveBrowseTo(null) }
+            // Name the last reached anchor, never the next one in a transition.
+            val landmark = if (isBrowsing) JOURNEY_SCENES[browseTarget.toInt()].label else null
+            overlay(landmark) { moveBrowseTo(null) }
         } else if (isBrowsing) {
             Surface(
                 modifier = Modifier

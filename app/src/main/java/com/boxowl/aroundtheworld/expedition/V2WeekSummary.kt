@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -141,71 +142,101 @@ internal fun WeeklySteps(
         else "${date.format(week.firstDay)} – ${date.format(today)}"
     val days = List(week.windowDays) { week.firstDay.plusDays(it.toLong()) }
     val peak = (days.mapNotNull { stepsByDay[it] }.maxOrNull() ?: 0L).coerceAtLeast(1L)
-    Column(
-        Modifier.fillMaxWidth().background(ExpeditionSurface).drawBehind { weekRidge() }.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val screen = LocalConfiguration.current
+    val alongside = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480 &&
+        !largeText && !expanded && week.knownDays > 0
+    val summary: @Composable () -> Unit = {
         // Reserve the right edge for the moon even when the heading wraps.
         val headerWidth = Modifier.fillMaxWidth(0.8f)
         Text("Шаги за неделю", headerWidth.semantics { heading() },
             style = MaterialTheme.typography.titleLarge, color = ExpeditionGold, fontFamily = FontFamily.Serif)
         Text(range, headerWidth, color = ExpeditionMuted)
         WeekTotal(week)
+    }
+    val chart: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            days.forEach { day ->
+                val count = stepsByDay[day]
+                val isToday = day == today
+                val spokenDate = if (isToday) "Сегодня, ${dayLabel.format(day)}" else dayLabel.format(day)
+                Column(
+                    Modifier.weight(1f).clearAndSetSemantics {
+                        contentDescription = "$spokenDate — ${count?.let(::formatJourneySteps) ?: "нет данных"}"
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (count == null || count == 0L) {
+                        Text(if (count == null) "—" else "0", color = ExpeditionMuted)
+                    } else {
+                        val height = 4.dp + 48.dp * (count.toFloat() / peak.toFloat())
+                        Box(Modifier.width(12.dp).height(height).background(
+                            Brush.verticalGradient(listOf(Color(0xFFFFE3A4), ExpeditionGold)),
+                            CircleShape,
+                        ))
+                    }
+                    Text(
+                        weekday.format(day), style = MaterialTheme.typography.labelSmall,
+                        color = if (isToday) ExpeditionGold else ExpeditionMuted,
+                    )
+                    Box(
+                        Modifier.size(28.dp).then(
+                            if (isToday) Modifier.background(ExpeditionGold, CircleShape) else Modifier
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            day.dayOfMonth.toString(), fontSize = 12.sp, lineHeight = 16.sp,
+                            color = if (isToday) ExpeditionSurface else ExpeditionText,
+                        )
+                    }
+                }
+            }
+        }
+        if (week.knownDays < week.windowDays) {
+            Text("Прочерк означает, что данных нет.", style = MaterialTheme.typography.bodySmall,
+                color = ExpeditionMuted)
+        }
+    }
+    val toggle: @Composable () -> Unit = {
+        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (expanded) "Скрыть разбивку по дням" else "Показать шаги по дням",
+                textAlign = TextAlign.Center)
+        }
+    }
+    if (alongside) {
+        Row(Modifier.fillMaxWidth().background(ExpeditionSurface),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).align(Alignment.Top).drawBehind {
+                weekRidge()
+                drawRect(Brush.horizontalGradient(
+                    0.88f to ExpeditionSurface.copy(alpha = 0f), 1f to ExpeditionSurface,
+                ))
+            }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                summary()
+            }
+            Column(Modifier.weight(1f).padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                chart()
+                toggle()
+            }
+        }
+        return
+    }
+    Column(
+        Modifier.fillMaxWidth().background(ExpeditionSurface).drawBehind { weekRidge() }.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        summary()
         if (largeText || expanded) {
             days.asReversed().forEach { day ->
                 val label = if (day == today) "Сегодня, ${date.format(day)}" else dayLabel.format(day)
                 DayLine(label, stepsByDay[day], peak, largeText, day == today)
             }
         } else if (week.knownDays > 0) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                days.forEach { day ->
-                    val count = stepsByDay[day]
-                    val isToday = day == today
-                    val spokenDate = if (isToday) "Сегодня, ${dayLabel.format(day)}" else dayLabel.format(day)
-                    Column(
-                        Modifier.weight(1f).clearAndSetSemantics {
-                            contentDescription = "$spokenDate — ${count?.let(::formatJourneySteps) ?: "нет данных"}"
-                        },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (count == null || count == 0L) {
-                            Text(if (count == null) "—" else "0", color = ExpeditionMuted)
-                        } else {
-                            val height = 4.dp + 48.dp * (count.toFloat() / peak.toFloat())
-                            Box(Modifier.width(12.dp).height(height).background(
-                                Brush.verticalGradient(listOf(Color(0xFFFFE3A4), ExpeditionGold)),
-                                CircleShape,
-                            ))
-                        }
-                        Text(
-                            weekday.format(day), style = MaterialTheme.typography.labelSmall,
-                            color = if (isToday) ExpeditionGold else ExpeditionMuted,
-                        )
-                        Box(
-                            Modifier.size(28.dp).then(
-                                if (isToday) Modifier.background(ExpeditionGold, CircleShape) else Modifier
-                            ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                day.dayOfMonth.toString(), fontSize = 12.sp, lineHeight = 16.sp,
-                                color = if (isToday) ExpeditionSurface else ExpeditionText,
-                            )
-                        }
-                    }
-                }
-            }
-            if (week.knownDays < week.windowDays) {
-                Text("Прочерк означает, что данных нет.", style = MaterialTheme.typography.bodySmall,
-                    color = ExpeditionMuted)
-            }
+            chart()
         }
-        if (!largeText) {
-            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (expanded) "Скрыть разбивку по дням" else "Показать шаги по дням",
-                    textAlign = TextAlign.Center)
-            }
-        }
+        if (!largeText) toggle()
     }
 }
 

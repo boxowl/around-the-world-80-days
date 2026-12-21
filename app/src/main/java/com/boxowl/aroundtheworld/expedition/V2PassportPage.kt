@@ -73,7 +73,9 @@ internal fun V2PassportPage(
         fontFamily = FontFamily.Serif, lineBreak = LineBreak.Heading,
     )
     val screen = LocalConfiguration.current
-    val wide = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480 && !largeText
+    val landscape = screen.screenWidthDp >= 520 && screen.screenHeightDp <= 480
+    val wide = landscape && screen.screenWidthDp >= 600 && !largeText
+    val singleColumnLandscape = landscape && !wide
     val spreads = remember { StampId.entries.chunked(2) }
     val pager = rememberPagerState(pageCount = { spreads.size })
     val scope = rememberCoroutineScope()
@@ -143,17 +145,17 @@ internal fun V2PassportPage(
                         stateDescription = if (granted) "Штамп получен" else "Штамп впереди"
                     },
                 ) {
-                    Text("На карте: $visibleName",
+                    Text(if (singleColumnLandscape) "На карте →" else "На карте: $visibleName",
                         Modifier.clearAndSetSemantics { text = AnnotatedString("На карте: $name") },
                         color = linkInk, textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading))
                 }
             }
-            BoxWithConstraints(modifier.padding(if (wide) 10.dp else 14.dp)) {
+            BoxWithConstraints(modifier.padding(if (landscape) 10.dp else 14.dp)) {
                 // A long city name needs room beside the 80 dp seal and 12 dp gutter.
                 val room = constraints.maxWidth - with(LocalDensity.current) { 92.dp.roundToPx() }
                 // Keep both seals aligned when only one city needs a full line.
-                val stack = largeText || (if (wide) stamps else listOf(stamp)).any {
+                val stack = (largeText && !landscape) || (if (wide) stamps else listOf(stamp)).any {
                     measurer.measure(stampName(it), style = nameStyle).size.width > room
                 }
                 if (stack) {

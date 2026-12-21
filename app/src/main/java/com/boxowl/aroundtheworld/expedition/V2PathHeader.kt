@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -132,19 +134,33 @@ internal fun V2PathHeader(
                     val panel = Modifier.align(Alignment.TopCenter).padding(6.dp)
                         .background(ExpeditionBackground.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 10.dp)
-                    Column(panel.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (alongside && largeText) "Просмотр" else "Просмотр пройденного",
-                            color = ExpeditionMuted, fontSize = 12.sp,
-                            lineHeight = 16.sp, textAlign = TextAlign.Center)
-                        Text(browsedLandmark, color = Color.White, fontFamily = FontFamily.Serif,
-                            fontSize = if (largeText) 15.sp else 19.sp, lineHeight = 21.sp,
-                            textAlign = TextAlign.Center)
+                    val compactHistory = largeText
+                    if (compactHistory) {
+                        Text(
+                            "Ранее · $browsedLandmark", panel.padding(vertical = 2.dp),
+                            color = Color.White, fontFamily = FontFamily.Serif,
+                            fontSize = 13.sp, lineHeight = 14.sp, textAlign = TextAlign.Center,
+                        )
+                    } else {
+                        Column(panel.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Просмотр пройденного", color = ExpeditionMuted, fontSize = 12.sp,
+                                lineHeight = 16.sp, textAlign = TextAlign.Center)
+                            Text(browsedLandmark, color = Color.White, fontFamily = FontFamily.Serif,
+                                fontSize = 19.sp, lineHeight = 21.sp,
+                                textAlign = TextAlign.Center)
+                        }
                     }
                     TextButton(
                         onClick = returnToPresent,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
-                        Text("К текущей позиции", textAlign = TextAlign.Center)
+                        if (compactHistory) {
+                            Text("Вернуться", Modifier.clearAndSetSemantics {
+                                contentDescription = "К текущей позиции"
+                            }, textAlign = TextAlign.Center)
+                        } else {
+                            Text("К текущей позиции", textAlign = TextAlign.Center)
+                        }
                     }
                 } else {
                     Column(

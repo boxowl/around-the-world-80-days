@@ -362,7 +362,10 @@ internal fun DrawScope.mast(x: Float, gy: Float, hgt: Float, color: Color) {
     drawLine(color, Offset(x, gy - hgt), Offset(x + hgt * 0.25f, gy), strokeWidth = sw * 0.5f)
 }
 
-internal fun DrawScope.lighthouse(x: Float, gy: Float, hgt: Float, color: Color, p: ScenePalette, a: Float) {
+internal fun DrawScope.lighthouse(
+    x: Float, gy: Float, hgt: Float, color: Color, p: ScenePalette, a: Float,
+    gallery: Boolean = false,
+) {
     val path = Path().apply {
         moveTo(x - hgt * 0.12f, gy)
         lineTo(x - hgt * 0.07f, gy - hgt)
@@ -379,6 +382,23 @@ internal fun DrawScope.lighthouse(x: Float, gy: Float, hgt: Float, color: Color,
         close()
     }
     drawPath(roof, color)
+    if (gallery) {
+        fun at(dx: Float, up: Float) = Offset(x + dx * hgt, gy - up * hgt)
+        val glass = lerp(p.skyBottom, p.light, p.lightAlpha)
+        for (i in -1..1) {
+            drawRect(glass, at(i * 0.05f - 0.019f, 1.084f), Size(0.038f * hgt, 0.069f * hgt))
+        }
+        drawLine(color, at(-0.15f, 1f), at(0.15f, 1f), strokeWidth = hgt * 0.034f)
+        drawLine(color, at(-0.14f, 1.06f), at(0.14f, 1.06f), strokeWidth = hgt * 0.012f)
+        for (side in listOf(-1f, 1f)) {
+            drawLine(color, at(side * 0.14f, 1.06f), at(side * 0.14f, 1f), strokeWidth = hgt * 0.012f)
+            drawLine(color, at(side * 0.14f, 1f), at(side * 0.065f, 0.92f), strokeWidth = hgt * 0.02f)
+        }
+        repeat(3) { i ->
+            drawRect(glass, at(-0.016f, 0.81f - i * 0.22f), Size(0.032f * hgt, 0.074f * hgt),
+                alpha = 0.55f)
+        }
+    }
     if (p.lightAlpha > 0f && a > 0f) {
         // Soft fan beam: fades with distance, no hard wedge edges in the sky.
         val beam = Path().apply {

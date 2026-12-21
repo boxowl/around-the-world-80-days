@@ -42,7 +42,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
@@ -637,9 +637,13 @@ internal fun V2JourneyScreen(
 private fun StopPicker(selectedIndex: Int, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
     val screen = LocalConfiguration.current
     val wide = screen.screenWidthDp > screen.screenHeightDp && screen.screenHeightDp <= 480
-    val largeText = LocalDensity.current.fontScale >= 1.5f
-    // A tall viewport can fit several rows above the selection. Re-anchor after rotation.
-    val list = key(wide, largeText) { rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex) }
+    val fontScale = LocalDensity.current.fontScale
+    val largeText = fontScale >= 1.5f
+    // Restore the selection, not a saved pixel offset from another window size.
+    // Keep manual scrolling local to the current dialog and viewport.
+    val list = remember(selectedIndex, screen.screenWidthDp, screen.screenHeightDp, fontScale) {
+        LazyListState(firstVisibleItemIndex = selectedIndex)
+    }
     val choices: @Composable () -> Unit = {
         LazyColumn(
             modifier = Modifier.heightIn(max = 400.dp).selectableGroup(),

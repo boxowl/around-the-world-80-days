@@ -940,7 +940,7 @@ private fun Ctx.seg2Dover(layer: SceneLayer) {
             groundStrip(a2 - 0.1f, a3 + 0.05f, near)
             railingW(a2 - 0.05f, a2 + 0.45f, 0.06f, near)
             scatterW(a2 + 0.15f, a3 - 0.1f, near, seed = 29)
-            d.lighthouse(sx(a2 + 0.55f, layer), gy(a2 + 0.55f), 0.3f * h, near, p, 1f)
+            d.lighthouse(sx(a2 + 0.55f, layer), gy(a2 + 0.55f), 0.3f * h, near, p, 1f, gallery = true)
         }
     }
 }

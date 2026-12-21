@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -145,7 +147,10 @@ internal fun WeeklySteps(
     var expanded by rememberSaveable(expeditionId) { mutableStateOf(false) }
     // Restoring an expanded week must not move the reader away from the panorama.
     var revealDays by remember(expeditionId) { mutableStateOf(false) }
+    var revealSummary by remember(expeditionId) { mutableStateOf(false) }
+    val summaryTarget = remember { BringIntoViewRequester() }
     val daysTarget = remember { BringIntoViewRequester() }
+    val focusedTarget = remember { BringIntoViewRequester() }
     val date = remember { DateTimeFormatter.ofPattern("dd.MM") }
     val weekday = remember { DateTimeFormatter.ofPattern("EE", Locale.forLanguageTag("ru")) }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EE, dd.MM", Locale.forLanguageTag("ru")) }
@@ -164,8 +169,11 @@ internal fun WeeklySteps(
             style = MaterialTheme.typography.titleLarge, color = ExpeditionGold, fontFamily = FontFamily.Serif)
         Text(range, headerWidth, color = ExpeditionMuted)
     }
+    // Scope restoration to this expedition and window, independently of the visible layout.
+    var focused by key(expeditionId, week.firstDay, today) {
+        rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    }
     val chart: @Composable () -> Unit = {
-        var focused by remember(expeditionId, week.firstDay, today) { mutableStateOf<LocalDate?>(null) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             days.forEach { day ->
                 val count = stepsByDay[day]
@@ -231,6 +239,7 @@ internal fun WeeklySteps(
         TextButton(onClick = {
             expanded = !expanded
             revealDays = expanded
+            revealSummary = !expanded
         }, modifier = Modifier.fillMaxWidth()) {
             Text(if (expanded) "Скрыть разбивку по дням" else "Показать шаги по дням",
                 textAlign = TextAlign.Center)
@@ -238,8 +247,17 @@ internal fun WeeklySteps(
     }
     val sideBySide = alongside || splitSummary
     val backdrop = if (sideBySide) Modifier else Modifier.drawBehind { weekRidge() }.padding(16.dp)
+    LaunchedEffect(revealSummary) {
+        if (revealSummary) {
+            try {
+                summaryTarget.bringIntoView()
+            } finally {
+                revealSummary = false
+            }
+        }
+    }
     Column(
-        Modifier.fillMaxWidth().background(ExpeditionSurface).then(backdrop),
+        Modifier.fillMaxWidth().bringIntoViewRequester(summaryTarget).background(ExpeditionSurface).then(backdrop),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (sideBySide) {
@@ -276,14 +294,22 @@ internal fun WeeklySteps(
             ) {
                 days.asReversed().forEach { day ->
                     val label = if (day == today) "Сегодня, ${date.format(day)}" else dayLabel.format(day)
-                    DayLine(label, stepsByDay[day], peak, largeText, day == today)
+                    DayLine(
+                        label, stepsByDay[day], peak, largeText, day == today,
+                        focusedTarget = focusedTarget.takeIf { day == focused },
+                    )
                 }
                 if (!largeText) toggle()
             }
             LaunchedEffect(revealDays) {
                 if (revealDays) {
-                    daysTarget.bringIntoView()
-                    revealDays = false
+                    try {
+                        daysTarget.bringIntoView()
+                        // The oldest day can fall below the fold on a short screen.
+                        if (focused != null) focusedTarget.bringIntoView()
+                    } finally {
+                        revealDays = false
+                    }
                 }
             }
         } else if (!alongside) {
@@ -317,11 +343,26 @@ private fun WeekTotal(week: ActivityWeek, compact: Boolean = false) {
 }
 
 @Composable
-private fun DayLine(label: String, count: Long?, peak: Long, largeText: Boolean, isToday: Boolean) {
+private fun DayLine(
+    label: String,
+    count: Long?,
+    peak: Long,
+    largeText: Boolean,
+    isToday: Boolean,
+    focusedTarget: BringIntoViewRequester?,
+) {
+    val isFocused = focusedTarget != null
     val labelColor = if (isToday) ExpeditionGold else ExpeditionMuted
     val value = count?.let(::formatJourneySteps) ?: "нет данных"
     Column(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        Modifier.fillMaxWidth()
+            .then(if (focusedTarget != null) Modifier.bringIntoViewRequester(focusedTarget) else Modifier)
+            .drawBehind {
+                // Paint into the gutters so all bars retain the same scale.
+                if (isFocused) inset(horizontal = -6.dp.toPx(), vertical = -3.dp.toPx()) {
+                    drawRoundRect(ExpeditionSurfaceRaised, cornerRadius = CornerRadius(8.dp.toPx()))
+                }
+            }.semantics(mergeDescendants = true) { if (isFocused) selected = true },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (largeText) {
@@ -334,7 +375,8 @@ private fun DayLine(label: String, count: Long?, peak: Long, largeText: Boolean,
                     color = if (count == null) ExpeditionMuted else ExpeditionText)
             }
         }
-        Box(Modifier.fillMaxWidth().height(5.dp).background(ExpeditionSurfaceRaised, CircleShape)) {
+        val track = if (isFocused) ExpeditionSurface else ExpeditionSurfaceRaised
+        Box(Modifier.fillMaxWidth().height(5.dp).background(track, CircleShape)) {
             if (count != null && count > 0L) {
                 Box(Modifier.fillMaxWidth(count.toFloat() / peak.toFloat()).height(5.dp)
                     .background(ExpeditionGold, CircleShape))

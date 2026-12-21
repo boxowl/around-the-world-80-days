@@ -455,11 +455,12 @@ internal fun V2JourneyScreen(
                                 date = snapshot.passport.granted[note.stamp]?.let(format::format),
                                 body = note.text,
                             )
+                        } else if (note != null) {
+                            SealedChapter(note.stamp)
                         } else {
                             Text("Запись главы", fontFamily = FontFamily.Serif,
                                 style = MaterialTheme.typography.titleMedium)
-                            Text(if (note == null) "Для этой остановки записи главы пока нет."
-                                else "Запись пока закрыта.")
+                            Text("Для этой остановки записи главы пока нет.")
                         }
                         TextButton(
                             onClick = { mapScope.launch { pageScroll.animateScrollTo(0) } },

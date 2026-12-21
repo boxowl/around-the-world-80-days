@@ -403,6 +403,7 @@ internal fun DrawScope.mast(x: Float, gy: Float, hgt: Float, color: Color) {
 internal fun DrawScope.lighthouse(
     x: Float, gy: Float, hgt: Float, color: Color, p: ScenePalette, a: Float,
     gallery: Boolean = false,
+    masonry: Color = color,
 ) {
     val path = Path().apply {
         moveTo(x - hgt * 0.12f, gy)
@@ -411,7 +412,18 @@ internal fun DrawScope.lighthouse(
         lineTo(x + hgt * 0.12f, gy)
         close()
     }
-    drawPath(path, color)
+    drawPath(path, masonry)
+    if (masonry != color) {
+        val shade = Path().apply {
+            moveTo(x + hgt * 0.04f, gy)
+            lineTo(x + hgt * 0.02f, gy - hgt)
+            lineTo(x + hgt * 0.07f, gy - hgt)
+            lineTo(x + hgt * 0.12f, gy)
+            close()
+        }
+        drawPath(shade, lerp(masonry, color, 0.48f))
+        drawRect(color, Offset(x - hgt * 0.086f, gy - hgt * 0.86f), Size(hgt * 0.172f, hgt * 0.13f))
+    }
     drawRect(color, topLeft = Offset(x - hgt * 0.09f, gy - hgt - hgt * 0.1f), size = Size(hgt * 0.18f, hgt * 0.1f))
     val roof = Path().apply {
         moveTo(x - hgt * 0.1f, gy - hgt - hgt * 0.1f)
@@ -593,12 +605,24 @@ internal fun DrawScope.tunnel(cx: Float, gy: Float, wd: Float, hgt: Float, color
     drawPath(path, color)
 }
 
-internal fun DrawScope.bales(x: Float, gy: Float, color: Color) {
+internal fun DrawScope.bales(x: Float, gy: Float, color: Color, binding: Color? = null) {
     val u = size.height
     val r = CornerRadius(u * 0.01f)
-    drawRoundRect(color, topLeft = Offset(x, gy - u * 0.05f), size = Size(u * 0.09f, u * 0.05f), cornerRadius = r)
-    drawRoundRect(color, topLeft = Offset(x + u * 0.05f, gy - u * 0.1f), size = Size(u * 0.09f, u * 0.05f), cornerRadius = r)
-    drawRoundRect(color, topLeft = Offset(x + u * 0.1f, gy - u * 0.05f), size = Size(u * 0.09f, u * 0.05f), cornerRadius = r)
+    fun bale(dx: Float, up: Float) {
+        val origin = Offset(x + dx * u, gy - up * u)
+        drawRoundRect(color, origin, Size(u * 0.09f, u * 0.05f), r)
+        if (binding != null) {
+            for (i in 0..1) {
+                val start = origin + Offset((0.022f + i * 0.046f) * u, 0f)
+                drawLine(binding, start, start + Offset(0f, u * 0.05f), strokeWidth = u * 0.005f)
+            }
+            drawLine(binding, origin + Offset(0f, u * 0.025f), origin + Offset(u * 0.09f, u * 0.025f),
+                strokeWidth = u * 0.003f)
+        }
+    }
+    bale(0f, 0.05f)
+    bale(0.05f, 0.1f)
+    bale(0.1f, 0.05f)
 }
 
 internal fun DrawScope.spire(x: Float, gy: Float, hgt: Float, color: Color) {

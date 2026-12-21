@@ -508,12 +508,23 @@ private fun Ctx.birdsW(layer: SceneLayer, x0: Float, x1: Float, seed: Int) {
  * seeded crest rows with varying scallops, and world-seeded glints. The surface
  * moves only with the camera — in a still world it is frozen.
  */
-private fun Ctx.waterFrontW(x0: Float, x1: Float, topFrac: Float, color: Color) {
+private fun Ctx.waterFrontW(
+    x0: Float, x1: Float, topFrac: Float, color: Color, fadeAtBow: Boolean = false,
+) {
     val y0 = topFrac * h
     val xa = sx(x0, SceneLayer.NEAR)
     val xb = sx(x1, SceneLayer.NEAR)
+    // The deck is lower than the basin horizon. Dissolve the surface into
+    // the roadstead behind the bow instead of cutting it off above the rail.
+    val fill = if (fadeAtBow) {
+        Brush.horizontalGradient(
+            listOf(color, color.copy(alpha = 0f)), startX = xb - 0.32f * h, endX = xb,
+        )
+    } else {
+        Brush.verticalGradient(0f to color.copy(alpha = 0.55f), 0.25f to color, startY = y0, endY = h)
+    }
     d.drawRect(
-        Brush.verticalGradient(0f to color.copy(alpha = 0.55f), 0.25f to color, startY = y0, endY = h),
+        fill,
         topLeft = Offset(xa, y0), size = Size(xb - xa, h - y0),
     )
     for (row in 0..1) {
@@ -1518,7 +1529,10 @@ private fun Ctx.seg7Brindisi(layer: SceneLayer) {
             val rampStart = TerrainProfile.rampStartX(layout)
             // Boarding basin: open water in front of the quay, visible under
             // the gangway piles — the ramp is a pier structure, not filled earth.
-            waterFrontW(rampStart - 0.15f, a8 + 0.02f, 0.70f, lerp(p.skyBottom, near, 0.45f))
+            waterFrontW(
+                rampStart - 0.15f, a8 + if (pairedTravellers) 0.22f else 0.02f,
+                0.70f, lerp(p.skyBottom, near, 0.45f), fadeAtBow = pairedTravellers,
+            )
             // Stone quay, flat to the gangway foot.
             val quayEnd = if (pairedTravellers) rampStart else rampStart - 0.08f
             val quayStone = if (pairedTravellers) near else lerp(near, mid, 0.12f)

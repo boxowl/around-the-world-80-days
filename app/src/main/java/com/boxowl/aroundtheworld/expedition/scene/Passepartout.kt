@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import com.boxowl.aroundtheworld.expedition.ScenePalette
 import kotlin.math.PI
@@ -51,9 +52,15 @@ internal fun DrawScope.passepartout(
     stroke(point(0.12f, 0.94f), point(0.23f, 0.92f), 0.04f)
     stroke(point(0.05f, 0.71f), point(0.21f - 0.08f * swing, 0.51f), 0.08f)
 
+    val rim = lerp(ink, palette.light, 0.5f)
+    drawArc(rim, 205f, 141f, false, point(-0.08f, 1.02f), Size(0.27f * h, 0.13f * h),
+        style = Stroke(h * 0.026f))
+    drawLine(rim, point(0.02f, 0.79f), point(0.14f, 0.75f), h * 0.035f, StrokeCap.Round)
+
     // Brass clasp on the travelling bag.
     val grip = -0.21f + 0.05f * swing
     stroke(point(-0.04f, 0.72f), point(grip, 0.47f), 0.085f)
     drawRoundRect(ink, point(grip - 0.15f, 0.47f), Size(0.3f * h, 0.22f * h), CornerRadius(h * 0.05f))
+    drawLine(rim, point(grip - 0.1f, 0.47f), point(grip + 0.1f, 0.47f), h * 0.023f)
     drawCircle(Color(0xFFEAB46B), h * 0.026f, point(grip, 0.4f))
 }

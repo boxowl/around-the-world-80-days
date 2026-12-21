@@ -273,6 +273,12 @@ internal fun DrawScope.hero(x: Float, groundY: Float, p: ScenePalette, walkPhase
         close()
     }
     drawPath(coat, c)
+    // A broken edge catches the light even against the tunnel mouth.
+    val rim = lerp(c, p.light, 0.56f)
+    drawLine(rim, Offset(x + s * 0.08f, body - s * 0.78f),
+        Offset(x + s * 0.145f, body - s * 0.345f), s * 0.021f, StrokeCap.Round)
+    drawLine(rim, Offset(x - s * 0.095f, body - s * 0.8f),
+        Offset(x + s * 0.035f, body - s * 0.82f), s * 0.027f, StrokeCap.Round)
     // The hand and brass grip share the moving end of the cane.
     val elbow = Offset(x + s * (0.13f - 0.06f * swing), body - s * (0.55f - 0.035f * swing))
     drawLine(c, Offset(x + s * 0.04f, body - s * 0.74f), elbow,
@@ -282,11 +288,17 @@ internal fun DrawScope.hero(x: Float, groundY: Float, p: ScenePalette, walkPhase
     drawCircle(p.light, s * 0.027f, staffTop + Offset(s * 0.014f, -s * 0.027f))
     // Shoulder bag hanging behind the back.
     drawOval(c, topLeft = Offset(x - s * 0.24f, body - s * 0.70f), size = Size(s * 0.15f, s * 0.22f))
+    drawArc(rim, 176f, 93f, false, Offset(x - s * 0.24f, body - s * 0.70f),
+        Size(s * 0.15f, s * 0.22f), style = Stroke(s * 0.022f))
     // High crown and narrow band distinguish Fogg from his companion's cap.
     drawLine(c, Offset(x, body - s * 0.80f), Offset(x + s * 0.03f, body - s * 0.90f),
         strokeWidth = s * 0.09f)
     drawCircle(c, radius = s * 0.085f, center = Offset(x + s * 0.03f, body - s * 0.92f))
     drawRect(c, Offset(x - s * 0.057f, body - s * 1.105f), Size(s * 0.175f, s * 0.145f))
+    drawLine(rim, Offset(x - s * 0.057f, body - s * 1.105f),
+        Offset(x + s * 0.118f, body - s * 1.105f), s * 0.021f)
+    drawLine(rim, Offset(x + s * 0.118f, body - s * 1.105f),
+        Offset(x + s * 0.118f, body - s * 0.996f), s * 0.021f)
     drawLine(lerp(c, p.light, 0.48f), Offset(x - s * 0.057f, body - s * 0.996f),
         Offset(x + s * 0.118f, body - s * 0.996f), strokeWidth = s * 0.023f)
     drawLine(c, Offset(x - s * 0.096f, body - s * 0.965f), Offset(x + s * 0.16f, body - s * 0.965f),

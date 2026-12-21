@@ -149,15 +149,15 @@ internal fun WeeklySteps(
     val days = List(week.windowDays) { week.firstDay.plusDays(it.toLong()) }
     val peak = (days.mapNotNull { stepsByDay[it] }.maxOrNull() ?: 0L).coerceAtLeast(1L)
     val screen = LocalConfiguration.current
-    val alongside = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480 &&
-        !largeText && !expanded && week.knownDays > 0
-    val summary: @Composable () -> Unit = {
+    val landscape = screen.screenWidthDp >= 520 && screen.screenHeightDp <= 480
+    val alongside = landscape && !largeText && !expanded && week.knownDays > 0
+    val splitSummary = landscape && largeText
+    val weekHeading: @Composable () -> Unit = {
         // Reserve the right edge for the moon even when the heading wraps.
         val headerWidth = Modifier.fillMaxWidth(0.8f)
         Text("Шаги за неделю", headerWidth.semantics { heading() },
             style = MaterialTheme.typography.titleLarge, color = ExpeditionGold, fontFamily = FontFamily.Serif)
         Text(range, headerWidth, color = ExpeditionMuted)
-        WeekTotal(week)
     }
     val chart: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -212,34 +212,42 @@ internal fun WeeklySteps(
                 textAlign = TextAlign.Center)
         }
     }
-    if (alongside) {
-        Row(Modifier.fillMaxWidth().background(ExpeditionSurface),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).align(Alignment.Top).drawBehind {
-                weekRidge()
-                drawRect(Brush.horizontalGradient(
-                    0.88f to ExpeditionSurface.copy(alpha = 0f), 1f to ExpeditionSurface,
-                ))
-            }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                summary()
-            }
-            Column(Modifier.weight(1f).padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                chart()
-                toggle()
-            }
-        }
-        return
-    }
+    val sideBySide = alongside || splitSummary
+    val backdrop = if (sideBySide) Modifier else Modifier.drawBehind { weekRidge() }.padding(16.dp)
     Column(
-        Modifier.fillMaxWidth().background(ExpeditionSurface).drawBehind { weekRidge() }.padding(16.dp),
+        Modifier.fillMaxWidth().background(ExpeditionSurface).then(backdrop),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        summary()
+        if (sideBySide) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).align(Alignment.Top).drawBehind {
+                    weekRidge()
+                    drawRect(Brush.horizontalGradient(
+                        0.88f to ExpeditionSurface.copy(alpha = 0f), 1f to ExpeditionSurface,
+                    ))
+                }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    weekHeading()
+                    if (alongside) WeekTotal(week)
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (alongside) {
+                        chart()
+                        toggle()
+                    } else {
+                        WeekTotal(week, compact = true)
+                    }
+                }
+            }
+        } else {
+            weekHeading()
+            WeekTotal(week)
+        }
         if (largeText || expanded) {
             Column(
-                Modifier.fillMaxWidth().bringIntoViewRequester(daysTarget),
+                Modifier.fillMaxWidth().bringIntoViewRequester(daysTarget)
+                    .then(if (splitSummary) Modifier.padding(16.dp) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 days.asReversed().forEach { day ->
@@ -254,7 +262,7 @@ internal fun WeeklySteps(
                     revealDays = false
                 }
             }
-        } else {
+        } else if (!alongside) {
             if (week.knownDays > 0) chart()
             toggle()
         }
@@ -262,7 +270,7 @@ internal fun WeeklySteps(
 }
 
 @Composable
-private fun WeekTotal(week: ActivityWeek) {
+private fun WeekTotal(week: ActivityWeek, compact: Boolean = false) {
     Column(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -272,7 +280,7 @@ private fun WeekTotal(week: ActivityWeek) {
             Text("Пока нет данных о шагах", textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleMedium)
         } else {
-            Text("Всего по доступным данным", textAlign = TextAlign.Center,
+            Text(if (compact) "Учтено шагов" else "Всего по доступным данным", textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium)
             Text(formatJourneySteps(week.knownSteps), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.headlineLarge,

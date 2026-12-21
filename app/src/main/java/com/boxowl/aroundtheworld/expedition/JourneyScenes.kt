@@ -338,8 +338,34 @@ internal fun DrawScope.smoke(x: Float, y: Float, color: Color, a: Float) {
 }
 
 internal fun DrawScope.lamppost(x: Float, gy: Float, hgt: Float, color: Color, p: ScenePalette, a: Float) {
-    drawLine(color, Offset(x, gy), Offset(x, gy - hgt), strokeWidth = size.height * 0.008f, cap = StrokeCap.Round)
-    drawCircle(color, size.height * 0.014f, Offset(x, gy - hgt))
+    val h = size.height
+    val y = gy - hgt
+    drawLine(color, Offset(x, gy), Offset(x, y), strokeWidth = h * 0.008f, cap = StrokeCap.Round)
+    if (hgt < h * 0.16f) {
+        // The small harbour posts retain their round lights.
+        drawCircle(color, h * 0.014f, Offset(x, y))
+    } else {
+        drawRect(color, Offset(x - h * 0.009f, gy - h * 0.045f), Size(h * 0.018f, h * 0.045f))
+        drawRect(color, Offset(x - h * 0.014f, gy - h * 0.01f), Size(h * 0.028f, h * 0.01f))
+        val glass = Path().apply {
+            moveTo(x - h * 0.018f, y - h * 0.02f)
+            lineTo(x + h * 0.018f, y - h * 0.02f)
+            lineTo(x + h * 0.012f, y + h * 0.019f)
+            lineTo(x - h * 0.012f, y + h * 0.019f)
+            close()
+        }
+        drawPath(glass, lerp(p.skyBottom, p.light, 0.15f))
+        drawPath(glass, color, style = Stroke(h * 0.005f))
+        drawLine(color, Offset(x, y - h * 0.02f), Offset(x, y + h * 0.019f), h * 0.003f)
+        val cap = Path().apply {
+            moveTo(x - h * 0.026f, y - h * 0.019f)
+            lineTo(x, y - h * 0.04f)
+            lineTo(x + h * 0.026f, y - h * 0.019f)
+            close()
+        }
+        drawPath(cap, color)
+        drawCircle(color, h * 0.005f, Offset(x, y - h * 0.04f))
+    }
     glow(x, gy - hgt, size.height * 0.012f, p, a)
 }
 

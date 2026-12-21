@@ -97,19 +97,20 @@ private fun Ctx.edgeLine(x0: Float, x1: Float, color: Color, alpha: Float) {
 /** Lighter winding road ribbon weaving along the ground's top edge (P08). */
 private fun Ctx.roadRibbon(x0: Float, x1: Float, color: Color) {
     fun inset(wx: Float) = h * (0.004f + 0.004f * (1f + sin(wx * 3.7f + 0.9f)))
-    fun wd(wx: Float) = h * (0.014f + 0.0035f * (1f + sin(wx * 2.3f + 2.1f)))
     val path = Path()
-    val steps = 40
-    for (s in 0..steps) {
+    val steps = 60
+    // Keep both verges centred on the track as it fades into the adjoining terrain.
+    fun edge(s: Int, side: Float) {
         val wx = x0 + (x1 - x0) * s / steps
+        val width = h * (0.0175f + 0.0035f * sin(wx * 2.3f + 2.1f))
+        val t = (minOf(s, steps - s) / 7f).coerceAtMost(1f)
+        val taper = t * t * (3f - 2f * t)
         val x = sx(wx, SceneLayer.NEAR)
-        val y = gy(wx) + inset(wx)
-        if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        val y = gy(wx) + inset(wx) + width * 0.5f * (1f + side * taper)
+        if (s == 0 && side < 0f) path.moveTo(x, y) else path.lineTo(x, y)
     }
-    for (s in steps downTo 0) {
-        val wx = x0 + (x1 - x0) * s / steps
-        path.lineTo(sx(wx, SceneLayer.NEAR), gy(wx) + inset(wx) + wd(wx))
-    }
+    for (s in 0..steps) edge(s, -1f)
+    for (s in steps - 1 downTo 1) edge(s, 1f)
     path.close()
     d.drawPath(path, color)
 }
@@ -811,7 +812,8 @@ private fun Ctx.seg1Departure(layer: SceneLayer) {
         }
         SceneLayer.NEAR -> {
             groundStrip(a1 - 0.05f, a2 + 0.1f, near)
-            roadRibbon(a1 - 0.05f, a2 + 0.1f, lerp(near, far, 0.5f))
+            // End before the overlapping ground strip at the start of the quay.
+            roadRibbon(a1 - 0.05f, a2 - 0.1f, lerp(near, far, 0.5f))
             telegraphW(a1 + 0.05f, a2 + 0.25f, near)
             fenceW(a1 + 0.35f, a1 + 0.95f, near)
             scatterW(a1 + 0.1f, a2 + 0.05f, near, seed = 13)

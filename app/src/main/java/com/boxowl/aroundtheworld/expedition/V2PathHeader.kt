@@ -83,7 +83,9 @@ internal fun V2PathHeader(
     val largeText = fontScale >= 1.5f
     val screen = LocalConfiguration.current
     val position = panoramaPosition(bookMeters / 1000.0)
-    val alongside = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480
+    val compactLandscape = position != null && screen.screenWidthDp in 520..599 &&
+        screen.screenHeightDp <= 480
+    val alongside = compactLandscape || (screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480)
     val narrow = screen.screenWidthDp < 360 || alongside
     val compact = narrow || fontScale > 1.2f
     val globeTitle: @Composable () -> Unit = {
@@ -97,11 +99,12 @@ internal fun V2PathHeader(
             val screenHeight = screen.screenHeightDp.dp
             // Leave room for both distance rows, the week link and navigation on short phones.
             val preferred = screenHeight * fraction
-            val height = if (!narrow && !largeText && screen.screenWidthDp < screen.screenHeightDp) {
-                preferred.coerceAtMost(screenHeight - 354.dp)
-            } else {
-                preferred
-            }.coerceIn(220.dp, 540.dp)
+            val height = when {
+                alongside -> (screenHeight - 132.dp).coerceIn(180.dp, 220.dp)
+                !narrow && !largeText && screen.screenWidthDp < screen.screenHeightDp ->
+                    preferred.coerceAtMost(screenHeight - 354.dp).coerceIn(220.dp, 540.dp)
+                else -> preferred.coerceIn(220.dp, 540.dp)
+            }
             SeamlessJourneyCanvas(
                 targetPosition = position,
                 description = sceneDescriptionAt(position),
@@ -128,7 +131,8 @@ internal fun V2PathHeader(
                         .background(ExpeditionBackground.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
                         .padding(horizontal = 10.dp)
                     Column(panel.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Просмотр пройденного", color = ExpeditionMuted, fontSize = 12.sp,
+                        Text(if (alongside && largeText) "Просмотр" else "Просмотр пройденного",
+                            color = ExpeditionMuted, fontSize = 12.sp,
                             lineHeight = 16.sp, textAlign = TextAlign.Center)
                         Text(browsedLandmark, color = Color.White, fontFamily = FontFamily.Serif,
                             fontSize = if (largeText) 15.sp else 19.sp, lineHeight = 21.sp,
@@ -143,7 +147,11 @@ internal fun V2PathHeader(
                 } else {
                     Text("Путь вокруг света", Modifier.align(Alignment.TopCenter)
                         .padding(horizontal = 14.dp, vertical = if (largeText) 6.dp else 14.dp),
-                        fontFamily = FontFamily.Serif, fontSize = if (narrow && largeText) 17.sp else 21.sp,
+                        fontFamily = FontFamily.Serif, fontSize = when {
+                            compactLandscape && largeText -> 14.sp
+                            narrow && largeText -> 17.sp
+                            else -> 21.sp
+                        },
                         lineHeight = 26.sp, textAlign = TextAlign.Center, color = Color.White)
                     if (!largeText && position > JourneyBrowse.BROWSE_EPSILON) {
                         Text(
@@ -187,8 +195,9 @@ internal fun V2PathHeader(
     }
     if (alongside) {
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(0.58f)) { artwork() }
-            Column(Modifier.weight(0.42f), horizontalAlignment = Alignment.CenterHorizontally) {
+            val artShare = if (compactLandscape && largeText) 0.5f else 0.58f
+            Box(Modifier.weight(artShare)) { artwork() }
+            Column(Modifier.weight(1f - artShare), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (position == null) globeTitle()
                 counter()
             }

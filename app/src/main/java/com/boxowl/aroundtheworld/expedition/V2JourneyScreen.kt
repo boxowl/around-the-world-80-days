@@ -309,7 +309,7 @@ internal fun V2JourneyScreen(
                                 }
                             }
                         }
-                        Text("Весь маршрут ≈${String.format(Locale.US, "%.0f", RouteMeasure.totalKm())} книжных км. " +
+                        Text("Весь маршрут ≈${String.format(Locale.US, "%.0f", RouteMeasure.totalKm())} книжных км. ".keepMapUnitsTogether(largeText) +
                             "Реальное расстояние оценивается по длине шага, сохранённой при старте экспедиции, без GPS.",
                             color = ExpeditionMuted, style = MaterialTheme.typography.bodySmall)
                     }

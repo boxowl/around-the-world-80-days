@@ -5,9 +5,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -445,30 +442,39 @@ internal fun V2JourneyScreen(
                             Text("Остановка ${selectedIndex + 1} из ${GlobeStopCardsV1.cards.size}",
                                 color = ExpeditionMuted, style = MaterialTheme.typography.labelLarge)
                             val stopName = selectedCard.mapLabel()
-                            Text(buildAnnotatedString {
-                                withStyle(SpanStyle(color = ExpeditionMuted, fontSize = 14.sp)) {
-                                    append("Выбрана остановка:\n")
+                            Text(
+                                stopName.replace("-", "-\u200B").replace(" · ", " ·\u00A0"),
+                                modifier = Modifier.clearAndSetSemantics {
+                                    heading()
+                                    text = AnnotatedString("Выбрана остановка: $stopName")
+                                },
+                                fontFamily = FontFamily.Serif, color = ExpeditionGold,
+                                style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading),
+                            )
+                            val statusColor = if (detail.reached) ExpeditionGold else ExpeditionMuted
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Canvas(Modifier.size(14.dp)) {
+                                    drawCircle(statusColor, 6.dp.toPx(), style = Stroke(1.dp.toPx()))
+                                    if (detail.reached) drawCircle(statusColor, 3.dp.toPx())
                                 }
-                                append(stopName.replace("-", "-\u200B").replace(" · ", " ·\u00A0"))
-                            }, modifier = Modifier.clearAndSetSemantics {
-                                heading()
-                                text = AnnotatedString("Выбрана остановка: $stopName")
-                            }, fontFamily = FontFamily.Serif, color = ExpeditionGold,
-                                style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading))
+                                Text(
+                                    when {
+                                        detail.reached -> "Достигнута"
+                                        note?.opened == true -> "Впереди по текущим шагам. Запись сохранена."
+                                        else -> "Впереди"
+                                    },
+                                    color = statusColor,
+                                )
+                            }
                         }
                         Text("Глава ${detail.chapter} · ${detail.arrival}")
                         val threshold = "Порог: ≈${preciseBookKm(detail.thresholdBookKm)} книжных км"
                         Text(threshold.keepMapUnitsTogether(largeText),
                             Modifier.clearAndSetSemantics { text = AnnotatedString(threshold) },
                             color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            when {
-                                detail.reached -> "Достигнута"
-                                note?.opened == true -> "Впереди по текущим шагам. Запись сохранена."
-                                else -> "Впереди"
-                            },
-                            color = if (detail.reached) ExpeditionGold else ExpeditionMuted,
-                        )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                         if (note?.opened == true) {
                             ChapterLeaf(

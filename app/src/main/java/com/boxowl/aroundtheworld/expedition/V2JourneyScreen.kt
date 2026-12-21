@@ -334,12 +334,13 @@ internal fun V2JourneyScreen(
                     }
                     val screen = LocalConfiguration.current
                     val wideMap = screen.screenWidthDp >= 520 && screen.screenHeightDp <= 480
+                    val compactPortrait = screen.screenHeightDp in screen.screenWidthDp..680
                     val shortMap = wideMap && (largeText || screen.screenHeightDp <= 360)
                     val selectedCard = GlobeStopCardsV1.cards.firstOrNull { it.occurrenceId == selectedStopId }
                         ?: GlobeStopCardsV1.cards.first()
                     val mapTitle: @Composable () -> Unit = {
                         Text("Карта остановок", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                            fontFamily = FontFamily.Serif, style = if (wideMap) MaterialTheme.typography.titleLarge
+                            fontFamily = FontFamily.Serif, style = if (wideMap || compactPortrait) MaterialTheme.typography.titleLarge
                                     else MaterialTheme.typography.headlineMedium)
                     }
                     val globe: @Composable (Modifier) -> Unit = { modifier ->
@@ -380,7 +381,11 @@ internal fun V2JourneyScreen(
                             positionLabel.keepMapUnitsTogether(largeText),
                             modifier = Modifier.fillMaxWidth().clearAndSetSemantics { text = AnnotatedString(positionLabel) },
                             textAlign = TextAlign.Center, color = ExpeditionGold,
-                            style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading),
+                            style = if (compactPortrait && browsing && !largeText) {
+                                MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading)
+                            } else {
+                                MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading)
+                            },
                         )
                     }
                     val mapControls: @Composable () -> Unit = {
@@ -419,6 +424,18 @@ internal fun V2JourneyScreen(
                             }
                         }
                         if (shortMap) positionText()
+                    } else if (compactPortrait) {
+                        // Keep the ruler and position together on short phones. The globe
+                        // has the same bounds while loading and while browsing the route.
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            mapTitle()
+                            // Reserve space for the system bars, navigation, title, ruler
+                            // and wrapped position. Large text needs an extra line for units.
+                            val reserved = if (largeText) 400.dp else 352.dp
+                            val globeHeight = (screen.screenHeightDp.dp - reserved).coerceIn(212.dp, 320.dp)
+                            globe(Modifier.fillMaxWidth().height(globeHeight))
+                            mapControls()
+                        }
                     } else {
                         mapTitle()
                         globe(Modifier.fillMaxWidth().heightIn(min = 320.dp))

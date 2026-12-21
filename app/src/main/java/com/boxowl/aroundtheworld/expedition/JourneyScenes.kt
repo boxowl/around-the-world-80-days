@@ -526,9 +526,13 @@ internal fun DrawScope.minaret(x: Float, gy: Float, hgt: Float, color: Color) {
 }
 
 internal fun DrawScope.dome(x: Float, gy: Float, wd: Float, color: Color) {
-    drawRect(color, topLeft = Offset(x - wd / 2, gy - wd * 0.3f), size = Size(wd, wd * 0.3f))
+    // The upper semicircle ends at the centre of its oval. Carry the
+    // drum up to that springing line, with a projecting cornice over the join.
+    val rim = gy - wd * 0.6f
+    drawRect(color, topLeft = Offset(x - wd * 0.41f, rim), size = Size(wd * 0.82f, gy - rim))
     drawArc(color, startAngle = 180f, sweepAngle = 180f, useCenter = true,
         topLeft = Offset(x - wd / 2, gy - wd * 0.95f), size = Size(wd, wd * 0.7f))
+    drawRect(color, topLeft = Offset(x - wd / 2, rim - wd * 0.03f), size = Size(wd, wd * 0.09f))
     drawLine(color, Offset(x, gy - wd * 0.95f), Offset(x, gy - wd * 1.15f), strokeWidth = size.height * 0.006f)
 }
 

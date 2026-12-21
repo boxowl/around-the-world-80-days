@@ -236,7 +236,9 @@ internal fun V2JourneyScreen(
     val narrow = LocalConfiguration.current.screenWidthDp < 360
 
     val passportState = key(row.id) { rememberSaveableStateHolder() }
-    val pageScroll = key(page) { rememberScrollState() }
+    // Keep the vertical offset alongside the saved spread when a stamp opens the map.
+    val passportScroll = key(row.id) { rememberScrollState() }
+    val pageScroll = if (page == "passport") passportScroll else key(page) { rememberScrollState() }
     Column(Modifier.fillMaxSize().background(ExpeditionBackground)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(pageScroll)

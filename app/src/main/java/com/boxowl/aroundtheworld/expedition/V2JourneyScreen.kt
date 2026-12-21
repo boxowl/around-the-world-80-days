@@ -69,6 +69,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.LayoutDirection
@@ -334,7 +335,8 @@ internal fun V2JourneyScreen(
                         }
                     }
                     val screen = LocalConfiguration.current
-                    val wideMap = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480
+                    val wideMap = screen.screenWidthDp >= 520 && screen.screenHeightDp <= 480
+                    val shortMap = wideMap && (largeText || screen.screenHeightDp <= 360)
                     val selectedCard = GlobeStopCardsV1.cards.firstOrNull { it.occurrenceId == selectedStopId }
                         ?: GlobeStopCardsV1.cards.first()
                     val mapTitle: @Composable () -> Unit = {
@@ -352,7 +354,8 @@ internal fun V2JourneyScreen(
                             )
                         }
                     }
-                    val scaleAndPosition: @Composable () -> Unit = {
+                    val browsing = V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)
+                    val scale: @Composable () -> Unit = {
                         // A wrapping position label must not move the slider during a drag.
                         GlobeScale(
                             modifier = Modifier.semantics {
@@ -366,8 +369,9 @@ internal fun V2JourneyScreen(
                             },
                             enabled = confirmedBookMeters > 0L,
                         )
+                    }
+                    val positionText: @Composable () -> Unit = {
                         val confirmed = preciseBookKm(confirmedBookMeters / 1000.0)
-                        val browsing = V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters)
                         val positionLabel = if (browsing) {
                             val shown = preciseBookKm(displayBookMeters / 1000.0)
                             "Просмотр прошлого: $shown книжных км из подтверждённых $confirmed км."
@@ -380,14 +384,24 @@ internal fun V2JourneyScreen(
                             textAlign = TextAlign.Center, color = ExpeditionGold,
                             style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading),
                         )
+                    }
+                    val mapControls: @Composable () -> Unit = {
+                        scale()
+                        if (!shortMap) positionText()
                         if (browsing) {
                             OutlinedButton(onClick = { browseBookMeters = null }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Вернуться к текущей", textAlign = TextAlign.Center)
+                                Text(
+                                    if (shortMap && largeText) "Вернуться" else "Вернуться к текущей",
+                                    Modifier.clearAndSetSemantics { text = AnnotatedString("Вернуться к текущей") },
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         } else if (wideMap) {
                             TextButton(onClick = { revealStop = true }, modifier = Modifier.fillMaxWidth()) {
+                                val label = "К карточке — ${selectedCard.mapLabel()} ↓"
                                 Text(
-                                    "К карточке — ${selectedCard.mapLabel()} ↓",
+                                    if (shortMap) "К карточке ↓" else label,
+                                    Modifier.clearAndSetSemantics { text = AnnotatedString(label) },
                                     textAlign = TextAlign.Center,
                                     style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading),
                                 )
@@ -396,16 +410,21 @@ internal fun V2JourneyScreen(
                     }
                     if (wideMap) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            globe(Modifier.weight(1f).height(196.dp))
+                            if (shortMap) {
+                                globe(Modifier.width(172.dp).height(172.dp))
+                            } else {
+                                globe(Modifier.weight(1f).height(196.dp))
+                            }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 mapTitle()
-                                scaleAndPosition()
+                                mapControls()
                             }
                         }
+                        if (shortMap) positionText()
                     } else {
                         mapTitle()
                         globe(Modifier.fillMaxWidth().heightIn(min = 320.dp))
-                        scaleAndPosition()
+                        mapControls()
                     }
                     Text("Просмотр меняет только карту. Путь, штампы и открытые остановки сохраняются.",
                         color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium,

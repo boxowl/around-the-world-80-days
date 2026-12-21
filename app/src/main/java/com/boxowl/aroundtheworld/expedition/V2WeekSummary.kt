@@ -38,7 +38,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -372,7 +374,9 @@ private fun DayLine(
             .drawBehind {
                 // Paint into the gutters so all bars retain the same scale.
                 if (isFocused) inset(horizontal = -6.dp.toPx(), vertical = -3.dp.toPx()) {
-                    drawRoundRect(ExpeditionSurfaceRaised, cornerRadius = CornerRadius(8.dp.toPx()))
+                    val radius = CornerRadius(8.dp.toPx())
+                    drawRoundRect(ExpeditionSurfaceRaised, cornerRadius = radius)
+                    drawRoundRect(ExpeditionGold, cornerRadius = radius, style = Stroke(1.dp.toPx()))
                 }
             }.semantics(mergeDescendants = true) { if (isFocused) selected = true },
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -388,7 +392,19 @@ private fun DayLine(
             }
         }
         val track = if (isFocused) ExpeditionSurface else ExpeditionSurfaceRaised
-        Box(Modifier.fillMaxWidth().height(5.dp).background(track, CircleShape)) {
+        val rail = if (count == null) {
+            Modifier.drawBehind {
+                drawLine(
+                    ExpeditionMuted.copy(alpha = 0.45f),
+                    Offset(0f, center.y), Offset(size.width, center.y),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
+                )
+            }
+        } else {
+            Modifier.background(track, CircleShape)
+        }
+        Box(Modifier.fillMaxWidth().height(5.dp).then(rail)) {
             if (count != null && count > 0L) {
                 Box(Modifier.fillMaxWidth(count.toFloat() / peak.toFloat()).height(5.dp)
                     .background(ExpeditionGold, CircleShape))

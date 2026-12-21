@@ -71,6 +71,33 @@ private fun DrawScope.weekRidge() {
             close()
         }
         drawPath(peaks, Color(0xFF192A3F))
+        val moonlight = Path().apply {
+            moveTo(w * 0.71f, h * 0.32f)
+            lineTo(w * 0.84f, h * 0.7f)
+            lineTo(w * 0.745f, h * 0.51f)
+            lineTo(w * 0.752f, h * 0.56f)
+            close()
+            moveTo(w * 0.95f, h * 0.44f)
+            lineTo(w * 0.91f, h * 0.62f)
+            lineTo(w * 0.91f, h * 0.58f)
+            lineTo(w * 0.84f, h * 0.7f)
+            close()
+        }
+        drawPath(moonlight, Color(0xFF748CA6))
+        val firs = Path().apply {
+            for ((x, height) in listOf(0.875f to 0.16f, 0.91f to 0.27f, 0.94f to 0.21f, 0.975f to 0.34f)) {
+                val foot = Offset(w * x, h * 0.72f)
+                for (tier in 0..2) {
+                    val y = foot.y - h * height * (1f - tier * 0.25f)
+                    val halfWidth = minOf(w * 0.024f, h * height * (0.13f + tier * 0.04f))
+                    moveTo(foot.x, y)
+                    lineTo(foot.x - halfWidth, y + h * height * 0.5f)
+                    lineTo(foot.x + halfWidth, y + h * height * 0.5f)
+                    close()
+                }
+            }
+        }
+        drawPath(firs, ExpeditionSurface)
         val ridge = Path().apply {
             moveTo(0f, h)
             lineTo(w * 0.5f, h * 0.6f)

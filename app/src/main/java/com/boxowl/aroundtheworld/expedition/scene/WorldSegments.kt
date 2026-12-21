@@ -3,6 +3,7 @@ package com.boxowl.aroundtheworld.expedition.scene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -358,28 +359,23 @@ private fun Ctx.seaW(
     val xb = sx(x1, layer)
     val top = topFrac * h
     val bottom = bottomFrac * h
-    val ts = taperStart * h * layer.parallax
-    val te = taperEnd * h * layer.parallax
-    d.drawRect(
-        Brush.verticalGradient(0f to color.copy(alpha = 0f), 0.45f to color, startY = top, endY = bottom),
-        topLeft = Offset(xa + ts, top),
-        size = Size((xb - te) - (xa + ts), bottom - top),
+    val water = Brush.verticalGradient(
+        0f to color.copy(alpha = 0f), 0.45f to color, startY = top, endY = bottom,
     )
-    val taperTop = top + (bottom - top) * 0.2f
-    if (ts > 0f) {
-        d.drawRect(
-            Brush.horizontalGradient(0f to color.copy(alpha = 0f), 1f to color, startX = xa, endX = xa + ts),
-            topLeft = Offset(xa, taperTop),
-            size = Size(ts, bottom - taperTop),
-        )
-    }
-    if (te > 0f) {
-        d.drawRect(
-            Brush.horizontalGradient(0f to color, 1f to color.copy(alpha = 0f), startX = xb - te, endX = xb),
-            topLeft = Offset(xb - te, taperTop),
-            size = Size(te, bottom - taperTop),
-        )
-    }
+    // Keep the horizon fade across the entire band, including the tapered ends.
+    // A zero taper leaves that edge opaque for the adjoining strip.
+    val width = x1 - x0
+    val mask = Brush.horizontalGradient(
+        0f to if (taperStart > 0f) Color.Transparent else Color.White,
+        (taperStart / width) to Color.White,
+        (1f - taperEnd / width) to Color.White,
+        1f to if (taperEnd > 0f) Color.Transparent else Color.White,
+        startX = xa, endX = xb,
+    )
+    d.drawRect(
+        Brush.composite(water, mask, BlendMode.DstIn),
+        topLeft = Offset(xa, top), size = Size(xb - xa, bottom - top),
+    )
 }
 
 /** Telegraph poles with sagging wires; broken rhythm, lean and gaps (P08). */

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -118,7 +119,8 @@ internal fun V2PathHeader(
                 modifier = Modifier.fillMaxWidth().height(height).clipToBounds(),
             ) { browsedLandmark, returnToPresent ->
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.62f), 0.24f to Color.Transparent,
+                    0f to Color.Black.copy(alpha = 0.68f),
+                    0.2f to Color.Black.copy(alpha = 0.5f), 0.36f to Color.Transparent,
                     0.81f to Color.Transparent, 1f to ExpeditionBackground,
                 )))
                 if (alongside) {
@@ -145,14 +147,34 @@ internal fun V2PathHeader(
                         Text("К текущей позиции", textAlign = TextAlign.Center)
                     }
                 } else {
-                    Text("Путь вокруг света", Modifier.align(Alignment.TopCenter)
-                        .padding(horizontal = 14.dp, vertical = if (largeText) 6.dp else 14.dp),
-                        fontFamily = FontFamily.Serif, fontSize = when {
+                    Column(
+                        Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp)
+                            .padding(top = if (largeText || alongside) 6.dp else 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val titleSize = when {
                             compactLandscape && largeText -> 14.sp
                             narrow && largeText -> 17.sp
                             else -> 21.sp
-                        },
-                        lineHeight = 26.sp, textAlign = TextAlign.Center, color = Color.White)
+                        }
+                        val contrast = LocalTextStyle.current.copy(
+                            shadow = Shadow(color = Color.Black, blurRadius = 6f),
+                        )
+                        Text(
+                            "Путь вокруг света", fontFamily = FontFamily.Serif, fontSize = titleSize,
+                            lineHeight = titleSize * 1.2f, textAlign = TextAlign.Center,
+                            color = Color.White, style = contrast,
+                        )
+                        // This names the artwork, independently of passport stamps and route credit.
+                        if (fontScale <= 1.2f) {
+                            Text(
+                                JOURNEY_SCENES[position.toInt()].label,
+                                fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center,
+                                color = Color(0xFFFFE3A4),
+                                style = contrast,
+                            )
+                        }
+                    }
                     if (!largeText && position > JourneyBrowse.BROWSE_EPSILON) {
                         Text(
                             if (compact) "Смахните вправо" else "Смахните вправо, чтобы оглянуться",

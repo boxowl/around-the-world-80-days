@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -496,22 +497,37 @@ internal fun V2JourneyScreen(
                     }
                     OutlinedButton(onClick = { showStopPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать остановку") }
                     val stopControls: @Composable (Modifier) -> Unit = { buttonModifier ->
-                        OutlinedButton(
-                            modifier = buttonModifier,
-                            onClick = { selectStop(GlobeStopCardsV1.cards[selectedIndex - 1].occurrenceId) },
-                            enabled = selectedIndex > 0,
-                        ) { Text("Предыдущая остановка", textAlign = TextAlign.Center) }
-                        OutlinedButton(
-                            modifier = buttonModifier,
-                            onClick = { selectStop(GlobeStopCardsV1.cards[selectedIndex + 1].occurrenceId) },
-                            enabled = selectedIndex < GlobeStopCardsV1.cards.lastIndex,
-                        ) { Text("Следующая остановка", textAlign = TextAlign.Center) }
+                        for (direction in listOf(-1, 1)) {
+                            val previous = direction < 0
+                            val target = GlobeStopCardsV1.cards.getOrNull(selectedIndex + direction)
+                            val action = if (previous) "Предыдущая остановка" else "Следующая остановка"
+                            val destination = target?.mapLabel()
+                            val city = destination?.replace("-", "-\u200B")?.replace(" · ", " ·\u00A0")
+                            val label = when {
+                                city == null -> if (previous) "Начало пути" else "Конец пути"
+                                previous -> "←\u00A0$city"
+                                else -> "$city\u00A0→"
+                            }
+                            OutlinedButton(
+                                modifier = buttonModifier.semantics {
+                                    if (destination != null) stateDescription = destination
+                                },
+                                onClick = { target?.let { selectStop(it.occurrenceId) } },
+                                enabled = target != null,
+                            ) {
+                                Text(
+                                    label, Modifier.clearAndSetSemantics { text = AnnotatedString(action) },
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading),
+                                )
+                            }
+                        }
                     }
-                    if (LocalDensity.current.fontScale >= 1.5f) {
+                    if (largeText || narrow) {
                         stopControls(Modifier.fillMaxWidth())
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            stopControls(Modifier.weight(1f))
+                        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            stopControls(Modifier.weight(1f).fillMaxHeight())
                         }
                     }
                     if (showStopPicker) {

@@ -245,12 +245,19 @@ internal fun DrawScope.hero(x: Float, groundY: Float, p: ScenePalette, walkPhase
     // Legs under the coat hem: feet scissor with the phase, lifting off the ground
     // on the forward swing; at rest they stand slightly apart.
     val hipY = body - s * 0.33f
-    val footAY = groundY - s * 0.055f * maxOf(0f, cos(angle).toFloat()) * g
-    val footBY = groundY - s * 0.055f * maxOf(0f, (-cos(angle)).toFloat()) * g
-    drawLine(c, Offset(x + s * 0.03f, hipY), Offset(x + s * (0.05f + 0.17f * swing), footAY),
-        strokeWidth = s * 0.09f, cap = StrokeCap.Round)
-    drawLine(c, Offset(x - s * 0.03f, hipY), Offset(x - s * (0.05f + 0.17f * swing), footBY),
-        strokeWidth = s * 0.09f, cap = StrokeCap.Round)
+    val lift = cos(angle) * g
+    for (side in -1..1 step 2) {
+        val raised = maxOf(0f, side * lift)
+        val hip = Offset(x + side * s * 0.03f, hipY)
+        val sole = groundY - s * 0.055f * raised
+        val ankle = Offset(x + side * s * (0.05f + 0.17f * swing), sole - s * 0.04f)
+        // The forward knee bends as the trailing boot leaves the ground.
+        val knee = (hip + ankle) * 0.5f + Offset(s * (0.012f + 0.074f * raised), 0f)
+        drawLine(c, hip, knee, strokeWidth = s * 0.09f, cap = StrokeCap.Round)
+        drawLine(c, knee, ankle, strokeWidth = s * 0.075f, cap = StrokeCap.Round)
+        drawLine(c, ankle, ankle + Offset(s * 0.075f, 0f),
+            strokeWidth = s * 0.08f, cap = StrokeCap.Round)
+    }
     // Staff in the forward hand, swinging in anti-phase and planted ahead.
     val staffTip = x + s * (0.42f - 0.16f * swing)
     val staffTop = Offset(x + s * (0.30f - 0.08f * swing), body - s * 0.62f)

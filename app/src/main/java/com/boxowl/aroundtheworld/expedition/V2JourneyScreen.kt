@@ -331,6 +331,8 @@ internal fun V2JourneyScreen(
                     }
                     val screen = LocalConfiguration.current
                     val wideMap = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480
+                    val selectedCard = GlobeStopCardsV1.cards.firstOrNull { it.occurrenceId == selectedStopId }
+                        ?: GlobeStopCardsV1.cards.first()
                     val mapTitle: @Composable () -> Unit = {
                         Text("Карта остановок", Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                             fontFamily = FontFamily.Serif, style = if (wideMap) MaterialTheme.typography.titleLarge
@@ -378,6 +380,14 @@ internal fun V2JourneyScreen(
                             OutlinedButton(onClick = { browseBookMeters = null }, modifier = Modifier.fillMaxWidth()) {
                                 Text("Вернуться к текущей", textAlign = TextAlign.Center)
                             }
+                        } else if (wideMap) {
+                            TextButton(onClick = { revealStop = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    "К карточке — ${selectedCard.mapLabel()} ↓",
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.labelLarge.copy(lineBreak = LineBreak.Heading),
+                                )
+                            }
                         }
                     }
                     if (wideMap) {
@@ -397,8 +407,6 @@ internal fun V2JourneyScreen(
                         color = ExpeditionMuted, style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     GlobeLegend(browsingPast = V2BrowsePosition.isBrowsing(browseBookMeters, confirmedBookMeters))
-                    val selectedCard = GlobeStopCardsV1.cards.firstOrNull { it.occurrenceId == selectedStopId }
-                        ?: GlobeStopCardsV1.cards.first()
                     val detail = V2StopCardDetails.of(selectedCard, confirmedBookMeters)
                     val selectedIndex = GlobeStopCardsV1.cards.indexOf(selectedCard)
                     val note = V2MapNarrative.forCard(selectedCard, snapshot.passport)

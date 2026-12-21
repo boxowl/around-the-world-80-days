@@ -64,9 +64,10 @@ internal fun DrawScope.tree(x: Float, gy: Float, hgt: Float, color: Color, seed:
     drawPath(crown, color)
 }
 
-/** Fir: stacked drooping curved tiers over a short trunk; tier count/widths vary. */
+/** Fir: stacked drooping curved tiers along a continuous trunk; tier count/widths vary. */
 internal fun DrawScope.fir(x: Float, gy: Float, hgt: Float, color: Color, seed: Float = 0f) {
-    drawRect(color, topLeft = Offset(x - hgt * 0.025f, gy - hgt * 0.14f), size = Size(hgt * 0.05f, hgt * 0.14f))
+    // The swept-up branches leave gaps between tiers. Carry the trunk into the crown.
+    drawRect(color, topLeft = Offset(x - hgt * 0.025f, gy - hgt * 0.91f), size = Size(hgt * 0.05f, hgt * 0.91f))
     val tiers = 4 + (sh(seed, 5) * 2.9f).toInt()
     val path = Path()
     for (i in 0 until tiers) {

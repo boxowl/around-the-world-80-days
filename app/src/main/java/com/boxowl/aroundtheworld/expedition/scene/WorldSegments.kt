@@ -1,6 +1,7 @@
 package com.boxowl.aroundtheworld.expedition.scene
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -1229,6 +1230,37 @@ private fun Ctx.alpineRange(start: Float, end: Float, snow: Color) {
     summit(0.72f, 0.27f, 0.22f, 0.25f, p.far)
 }
 
+// Keep the ballast behind the snow line, with the rails level at the portal sill.
+private fun Ctx.alpineRailway(portal: Float, end: Float) {
+    val cx = sx(portal, SceneLayer.NEAR)
+    val right = sx(end, SceneLayer.NEAR)
+    val rail = gy(portal) - 0.05f * h
+    val bottom = 0.72f * h
+    val stone = lerp(p.near, p.mid, 0.52f)
+    val rim = lerp(stone, p.far, 0.55f)
+    val r = h * 0.061f
+    val spring = rail - 0.054f * h
+    d.drawRect(stone, Offset(cx - 0.1f * h, spring - 0.092f * h),
+        Size(0.2f * h, bottom - spring + 0.092f * h))
+    d.drawRect(rim, Offset(cx - 0.108f * h, spring - 0.098f * h), Size(0.216f * h, 0.011f * h))
+    d.drawPath(Path().apply {
+        moveTo(cx - r, rail)
+        arcTo(Rect(cx - r, spring - r, cx + r, spring + r), 180f, 180f, false)
+        lineTo(cx + r, rail)
+        close()
+    }, lerp(p.near, Color.Black, 0.62f))
+    d.drawArc(rim, 180f, 180f, false, Offset(cx - r, spring - r),
+        Size(2 * r, 2 * r), style = Stroke(0.013f * h))
+    for (side in listOf(-1f, 1f)) {
+        val x = cx + side * r
+        d.drawLine(rim, Offset(x, spring), Offset(x, rail), 0.013f * h)
+        d.drawRect(rim, Offset(x - h * 0.014f, spring), Size(0.028f * h, 0.011f * h))
+    }
+    d.drawRect(stone, Offset(cx, rail), Size(right - cx, bottom - rail))
+    d.drawLine(p.near, Offset(cx, rail), Offset(right, rail), 0.009f * h)
+    d.drawLine(rim, Offset(cx, rail - 0.005f * h), Offset(right, rail - 0.005f * h), 0.004f * h)
+}
+
 private fun Ctx.seg5Alps(layer: SceneLayer) {
     val a5 = anchor(5)
     val a6 = anchor(6)
@@ -1252,6 +1284,7 @@ private fun Ctx.seg5Alps(layer: SceneLayer) {
             d.fir(sx(a5 + 1.15f, layer), 0.676f * h, 0.1f * h, mid, seed = a5 + 1.15f)
         }
         SceneLayer.NEAR -> {
+            if (pairedTravellers) alpineRailway(a5 + 0.82f, a6 + 0.05f)
             groundStrip(a5 - 0.1f, a6 + 0.1f, near)
             // Snow edge along the path.
             edgeLine(a5 - 0.1f, a6 + 0.1f, lerp(near, Color.White, 0.5f), 0.6f)
@@ -1259,9 +1292,11 @@ private fun Ctx.seg5Alps(layer: SceneLayer) {
             d.fir(sx(a5 + 0.35f, layer), gy(a5 + 0.35f), 0.15f * h, near, seed = a5 + 0.35f)
             d.fir(sx(a6 - 0.35f, layer), gy(a6 - 0.35f), 0.22f * h, near, seed = a6 - 0.35f)
             d.fir(sx(a6 - 0.1f, layer), gy(a6 - 0.1f), 0.16f * h, near, seed = a6 - 0.1f)
-            d.tunnel(sx(a5 + 0.82f, layer), gy(a5 + 0.82f), 0.2f * h, 0.11f * h, lerp(near, Color.Black, 0.55f))
-            d.embankment(sx(a5 + 0.8f, layer), sx(a6 + 0.35f, layer), gy(a5 + 1.05f), 0.05f * h,
-                lerp(near, mid, 0.2f), near)
+            if (!pairedTravellers) {
+                d.tunnel(sx(a5 + 0.82f, layer), gy(a5 + 0.82f), 0.2f * h, 0.11f * h, lerp(near, Color.Black, 0.55f))
+                d.embankment(sx(a5 + 0.8f, layer), sx(a6 + 0.35f, layer), gy(a5 + 1.05f), 0.05f * h,
+                    lerp(near, mid, 0.2f), near)
+            }
         }
     }
 }

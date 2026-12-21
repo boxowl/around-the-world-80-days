@@ -283,22 +283,31 @@ internal fun DrawScope.glow(x: Float, y: Float, r: Float, p: ScenePalette, a: Fl
     drawCircle(p.light, r, Offset(x, y), alpha = p.lightAlpha * a)
 }
 
-/** Soft overlapping steam plume: small translucent puffs, no bead chain. */
+/** A continuous plume, dense at the funnel and dispersing downwind. */
 internal fun DrawScope.smoke(x: Float, y: Float, color: Color, a: Float) {
     val u = size.height
-    val puffs = listOf(
-        Quad(0f, 0f, 0.022f, 0.20f),
-        Quad(0.018f, -0.028f, 0.03f, 0.16f),
-        Quad(0.045f, -0.06f, 0.038f, 0.12f),
-        Quad(0.08f, -0.1f, 0.048f, 0.09f),
-        Quad(0.125f, -0.145f, 0.058f, 0.06f),
-    )
-    for ((ox, oy, r, alpha) in puffs) {
-        drawCircle(color, u * r, Offset(x + u * ox, y + u * oy), alpha = alpha * a)
+    if (u <= 0f || a <= 0f || x + 0.2f * u < 0f || x - 0.03f * u > size.width) return
+    val plume = Path().apply {
+        moveTo(x - 0.013f * u, y + 0.02f * u)
+        quadraticTo(x - 0.025f * u, y - 0.006f * u, x, y - 0.024f * u)
+        cubicTo(x - 0.012f * u, y - 0.05f * u, x + 0.008f * u, y - 0.075f * u,
+            x + 0.036f * u, y - 0.076f * u)
+        quadraticTo(x + 0.026f * u, y - 0.13f * u, x + 0.089f * u, y - 0.141f * u)
+        cubicTo(x + 0.09f * u, y - 0.19f * u, x + 0.146f * u, y - 0.21f * u,
+            x + 0.184f * u, y - 0.19f * u)
+        quadraticTo(x + 0.2f * u, y - 0.14f * u, x + 0.122f * u, y - 0.109f * u)
+        quadraticTo(x + 0.126f * u, y - 0.063f * u, x + 0.069f * u, y - 0.059f * u)
+        quadraticTo(x + 0.065f * u, y - 0.032f * u, x + 0.035f * u, y - 0.021f * u)
+        quadraticTo(x + 0.009f * u, y - 0.009f * u, x + 0.013f * u, y + 0.02f * u)
+        close()
     }
+    val mist = Brush.verticalGradient(
+        0f to color.copy(alpha = 0f), 0.6f to color.copy(alpha = 0.16f),
+        1f to color.copy(alpha = 0.32f),
+        startY = y - 0.19f * u, endY = y + 0.02f * u,
+    )
+    drawPath(plume, mist, alpha = a)
 }
-
-internal data class Quad(val ox: Float, val oy: Float, val r: Float, val alpha: Float)
 
 internal fun DrawScope.lamppost(x: Float, gy: Float, hgt: Float, color: Color, p: ScenePalette, a: Float) {
     drawLine(color, Offset(x, gy), Offset(x, gy - hgt), strokeWidth = size.height * 0.008f, cap = StrokeCap.Round)

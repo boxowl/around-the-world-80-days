@@ -42,24 +42,25 @@ private fun Path.blob(cx: Float, cy: Float, rx: Float, ry: Float, seed: Float, p
     close()
 }
 
-/** Deciduous tree: broken leaning trunk, one side branch, 2–3 crown submasses. */
+/** Deciduous tree: broken leaning trunk, forked branches and overlapping clusters of leaves. */
 internal fun DrawScope.tree(x: Float, gy: Float, hgt: Float, color: Color, seed: Float = 0f) {
     val lean = (sh(seed, 1) - 0.5f) * 0.22f * hgt
     val kink = Offset(x + lean * 0.4f + (sh(seed, 2) - 0.5f) * 0.08f * hgt, gy - hgt * 0.34f)
     val top = Offset(x + lean, gy - hgt * 0.6f)
-    drawLine(color, Offset(x, gy), kink, strokeWidth = hgt * 0.055f, cap = StrokeCap.Round)
-    drawLine(color, kink, top, strokeWidth = hgt * 0.038f, cap = StrokeCap.Round)
-    // Side branch reaching into a lower submass.
-    val branchEnd = Offset(kink.x + (sh(seed, 3) - 0.25f) * 0.5f * hgt, kink.y - hgt * 0.16f)
-    drawLine(color, kink, branchEnd, strokeWidth = hgt * 0.022f, cap = StrokeCap.Round)
     val crown = Path()
-    val masses = 2 + (sh(seed, 4) * 1.9f).toInt()
-    for (m in 0 until masses) {
-        val mx = top.x + (sh(seed, 10 + m) - 0.5f) * 0.42f * hgt
-        val my = top.y - hgt * (0.06f + 0.16f * sh(seed, 20 + m))
-        val mrx = hgt * (0.2f + 0.12f * sh(seed, 30 + m))
-        val mry = mrx * (0.68f + 0.25f * sh(seed, 40 + m))
-        crown.blob(mx, my, mrx, mry, seed + m * 13.7f, 6 + (sh(seed, 50 + m) * 3.9f).toInt())
+    val radius = hgt * (0.22f + 0.05f * sh(seed, 4))
+    crown.blob(top.x, top.y - hgt * 0.18f, radius, hgt * 0.24f, seed, 9)
+    drawLine(color, Offset(x, gy), kink, strokeWidth = hgt * 0.055f, cap = StrokeCap.Round)
+    drawLine(color, kink, Offset(top.x, top.y - hgt * 0.18f), strokeWidth = hgt * 0.038f)
+    // Anchor each fork inside its own cluster of leaves, even on a leaning trunk.
+    for (i in 0..1) {
+        val side = if (i == 0) -1f else 1f
+        val mx = top.x + side * radius * (0.68f + 0.32f * sh(seed, 10 + i))
+        val my = top.y - hgt * (0.02f + 0.13f * sh(seed, 20 + i))
+        val r = hgt * (0.14f + 0.07f * sh(seed, 30 + i))
+        drawLine(color, kink, Offset(mx, my), strokeWidth = hgt * 0.025f)
+        crown.blob(mx, my, r, r * 0.9f, seed + (i + 1) * 13.7f, 8)
+        crown.blob(mx + side * r * 0.64f, my + r * 0.22f, r * 0.55f, r * 0.52f, seed + i, 7)
     }
     drawPath(crown, color)
 }

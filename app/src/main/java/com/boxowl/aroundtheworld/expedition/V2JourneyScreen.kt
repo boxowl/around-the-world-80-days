@@ -312,7 +312,7 @@ internal fun V2JourneyScreen(
                                 }
                             }
                         }
-                        Text("Весь маршрут ≈${String.format(Locale.US, "%.0f", RouteMeasure.totalKm())} книжных км. ".keepMapUnitsTogether(largeText) +
+                        Text("Весь маршрут ≈${groupedKm(RouteMeasure.totalKm(), "%,.0f")} книжных км. ".keepMapUnitsTogether(largeText) +
                             "Реальное расстояние оценивается по длине шага, сохранённой при старте экспедиции, без GPS.",
                             color = ExpeditionMuted, style = MaterialTheme.typography.bodySmall)
                     }
@@ -753,7 +753,7 @@ private fun JourneyDistances(todayKm: Double?, totalKm: Double, bookKm: Double, 
     }
     val bookValue = preciseBookKm(bookKm)
     Text(
-        "По маршруту: $bookValue\u00A0книжных\u00A0км",
+        "По маршруту: $bookValue книжных км".keepMapUnitsTogether(LocalDensity.current.fontScale >= 1.5f),
         modifier = Modifier.clearAndSetSemantics {
             text = AnnotatedString("По маршруту. Книжный прогресс: $bookValue км")
         },
@@ -937,8 +937,12 @@ internal fun V2StartDialog(
 private fun String.keepMapUnitsTogether(largeText: Boolean): String =
     replace(" км", "\u00A0км").let { if (largeText) it else it.replace(" книжных", "\u00A0книжных") }
 
-private fun km(value: Double): String = String.format(Locale.US, "%.1f", value)
-private fun preciseBookKm(value: Double): String = String.format(Locale.US, "%.3f", value)
+private fun km(value: Double): String = groupedKm(value, "%,.1f")
+private fun preciseBookKm(value: Double): String = groupedKm(value, "%,.3f")
+
+// Group thousands like the step counter while keeping the existing decimal point.
+private fun groupedKm(value: Double, pattern: String): String =
+    String.format(Locale.US, pattern, value).replace(',', '\u00A0')
 
 private fun GlobeStopCard.mapLabel(): String = when (occurrenceId) {
     "london#1" -> "$nameRu · старт"

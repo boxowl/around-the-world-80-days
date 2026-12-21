@@ -80,13 +80,20 @@ internal fun V2PathHeader(
 ) {
     val fontScale = LocalDensity.current.fontScale
     val largeText = fontScale >= 1.5f
-    val narrow = LocalConfiguration.current.screenWidthDp < 360
-    val compact = narrow || fontScale > 1.2f
+    val screen = LocalConfiguration.current
     val position = panoramaPosition(bookMeters / 1000.0)
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val alongside = screen.screenWidthDp >= 600 && screen.screenHeightDp <= 480
+    val narrow = screen.screenWidthDp < 360 || alongside
+    val compact = narrow || fontScale > 1.2f
+    val globeTitle: @Composable () -> Unit = {
+        Text("Путь вокруг света", fontFamily = FontFamily.Serif,
+            fontSize = if (alongside && largeText) 17.sp else 21.sp,
+            textAlign = TextAlign.Center)
+    }
+    val artwork: @Composable () -> Unit = {
         if (position != null) {
             val fraction = if (largeText) 0.38f else 0.48f
-            val height = (LocalConfiguration.current.screenHeightDp.dp * fraction).coerceIn(220.dp, 540.dp)
+            val height = (screen.screenHeightDp.dp * fraction).coerceIn(220.dp, 540.dp)
             SeamlessJourneyCanvas(
                 targetPosition = position,
                 description = sceneDescriptionAt(position),
@@ -103,6 +110,11 @@ internal fun V2PathHeader(
                     0f to Color.Black.copy(alpha = 0.62f), 0.24f to Color.Transparent,
                     0.81f to Color.Transparent, 1f to ExpeditionBackground,
                 )))
+                if (alongside) {
+                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                        0.82f to Color.Transparent, 1f to ExpeditionBackground,
+                    )))
+                }
                 if (browsing) {
                     val panel = Modifier.align(Alignment.TopCenter).padding(6.dp)
                         .background(ExpeditionBackground.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
@@ -136,20 +148,40 @@ internal fun V2PathHeader(
                 }
             }
         } else {
-            Text("Путь вокруг света", fontFamily = FontFamily.Serif, fontSize = 21.sp)
-            V2GlobeMap(bookMeters, false, onSelectStop)
+            if (!alongside) globeTitle()
+            // Constrain the globe and its touch targets together.
+            Box(if (alongside) Modifier.fillMaxWidth().height(220.dp) else Modifier) {
+                V2GlobeMap(bookMeters, false, onSelectStop)
+            }
         }
+    }
+    val counter: @Composable () -> Unit = {
         val label = if (compact) "День $day • Шаги сегодня" else "ДЕНЬ $day    ·    ШАГИ СЕГОДНЯ"
         Text(label, Modifier.padding(horizontal = 14.dp), color = ExpeditionMuted, fontSize = 12.sp,
             lineHeight = 16.sp, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
             letterSpacing = if (compact) 0.sp else 2.sp, textAlign = TextAlign.Center)
         val counterSize = when {
             steps == null -> 30.sp
+            alongside -> if (largeText) 32.sp else 40.sp
             largeText -> 42.sp
             else -> 54.sp
         }
         Text(steps?.let(::formatJourneySteps) ?: "Нет данных", color = ExpeditionGold,
             fontFamily = FontFamily.Serif, fontSize = counterSize, lineHeight = counterSize * 1.15f,
             textAlign = TextAlign.Center)
+    }
+    if (alongside) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(0.58f)) { artwork() }
+            Column(Modifier.weight(0.42f), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (position == null) globeTitle()
+                counter()
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            artwork()
+            counter()
+        }
     }
 }

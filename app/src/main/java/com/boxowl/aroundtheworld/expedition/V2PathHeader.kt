@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.boxowl.aroundtheworld.expedition.credit.BOOK_METERS_PER_REAL_METER
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -137,6 +139,7 @@ internal fun V2PathHeader(
         }
         val label = if (compact) "День $day • Шаги сегодня" else "ДЕНЬ $day    ·    ШАГИ СЕГОДНЯ"
         Text(label, Modifier.padding(horizontal = 14.dp), color = ExpeditionMuted, fontSize = 12.sp,
+            lineHeight = 16.sp, style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading),
             letterSpacing = if (compact) 0.sp else 2.sp, textAlign = TextAlign.Center)
         val counterSize = when {
             steps == null -> 30.sp

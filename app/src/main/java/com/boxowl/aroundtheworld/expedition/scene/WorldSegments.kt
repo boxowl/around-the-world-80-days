@@ -966,7 +966,8 @@ private fun Ctx.seg2Dover(layer: SceneLayer) {
             groundStrip(a2 - 0.1f, a3 + 0.05f, near)
             railingW(a2 - 0.05f, a2 + 0.45f, 0.06f, near)
             scatterW(a2 + 0.15f, a3 - 0.1f, near, seed = 29)
-            d.lighthouse(sx(a2 + 0.55f, layer), gy(a2 + 0.55f), 0.3f * h, near, p, 1f, gallery = true)
+            d.lighthouse(sx(a2 + 0.55f, layer), gy(a2 + 0.55f), 0.3f * h, near, p, 1f,
+                gallery = true, masonry = if (pairedTravellers) lerp(p.mid, far, 0.42f) else near)
         }
     }
 }
@@ -1052,7 +1053,9 @@ private fun Ctx.seg3Calais(layer: SceneLayer) {
             d.steamer(sx(a3 + 0.1f, layer), sx(a3 + 0.78f, layer), 0.69f * h, ship, p, 1f, seed = a3 + 0.1f)
             d.lamppost(sx(a3 + 0.14f, layer), gy(a3 + 0.14f), 0.12f * h, near, p, 1f)
             d.lamppost(sx(a3 + 0.9f, layer), gy(a3 + 0.9f), 0.12f * h, near, p, 1f)
-            d.bales(sx(a3 + 0.32f, layer), gy(a3 + 0.32f), near)
+            d.bales(sx(a3 + 0.32f, layer), gy(a3 + 0.32f),
+                color = if (pairedTravellers) lerp(mid, p.light, 0.21f) else near,
+                binding = if (pairedTravellers) near else null)
         }
     }
 }

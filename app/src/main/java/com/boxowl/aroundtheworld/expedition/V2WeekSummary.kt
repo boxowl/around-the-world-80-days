@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -154,6 +155,9 @@ internal fun WeeklySteps(
     val summaryTarget = remember { BringIntoViewRequester() }
     val daysTarget = remember { BringIntoViewRequester() }
     val focusedTarget = remember { BringIntoViewRequester() }
+    // A row at the viewport edge may show only its date. Scroll on a tap,
+    // never when restoring the selection after a configuration change.
+    var revealRow by remember(expeditionId, week.firstDay, today) { mutableStateOf<LocalDate?>(null) }
     val date = remember { DateTimeFormatter.ofPattern("dd.MM") }
     val weekday = remember { DateTimeFormatter.ofPattern("EE", Locale.forLanguageTag("ru")) }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EE, dd.MM", Locale.forLanguageTag("ru")) }
@@ -175,6 +179,9 @@ internal fun WeeklySteps(
     // Scope restoration to this expedition and window, independently of the visible layout.
     var focused by key(expeditionId, week.firstDay, today) {
         rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    }
+    fun toggleDay(day: LocalDate) {
+        focused = if (focused == day) null else day
     }
     val caption: @Composable () -> Unit = {
         val detail = focused?.let { day ->
@@ -207,7 +214,7 @@ internal fun WeeklySteps(
                         .clickable(
                             role = Role.Button,
                             onClickLabel = if (isFocused) "Снять выделение" else "Показать шаги за день",
-                        ) { focused = if (isFocused) null else day }
+                        ) { toggleDay(day) }
                         .clearAndSetSemantics {
                             contentDescription = "$spokenDate — $value"
                             selected = isFocused
@@ -300,16 +307,27 @@ internal fun WeeklySteps(
             Column(
                 Modifier.fillMaxWidth().bringIntoViewRequester(daysTarget)
                     .then(if (splitSummary) Modifier.padding(16.dp) else Modifier),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 days.asReversed().forEach { day ->
                     val label = if (day == today) "Сегодня, ${date.format(day)}" else dayLabel.format(day)
                     DayLine(
                         label, stepsByDay[day], peak, largeText, day == today,
                         focusedTarget = focusedTarget.takeIf { day == focused },
+                        onToggle = {
+                            toggleDay(day)
+                            revealRow = focused
+                        },
                     )
                 }
                 if (!largeText) toggle()
+            }
+            LaunchedEffect(revealRow) {
+                val requested = revealRow ?: return@LaunchedEffect
+                try {
+                    if (focused == requested) focusedTarget.bringIntoView()
+                } finally {
+                    if (revealRow == requested) revealRow = null
+                }
             }
             LaunchedEffect(revealDays) {
                 if (revealDays) {
@@ -364,13 +382,22 @@ private fun DayLine(
     largeText: Boolean,
     isToday: Boolean,
     focusedTarget: BringIntoViewRequester?,
+    onToggle: () -> Unit,
 ) {
     val isFocused = focusedTarget != null
     val labelColor = if (isToday) ExpeditionGold else ExpeditionMuted
     val value = count?.let(::formatJourneySteps) ?: "нет данных"
     Column(
         Modifier.fillMaxWidth()
+            .clickable(
+                role = Role.Button,
+                onClickLabel = if (isFocused) "Снять выделение" else "Выделить день",
+                onClick = onToggle,
+            )
+            .semantics { selected = isFocused }
             .then(if (focusedTarget != null) Modifier.bringIntoViewRequester(focusedTarget) else Modifier)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp)
             .drawBehind {
                 // Paint into the gutters so all bars retain the same scale.
                 if (isFocused) inset(horizontal = -6.dp.toPx(), vertical = -3.dp.toPx()) {
@@ -378,8 +405,8 @@ private fun DayLine(
                     drawRoundRect(ExpeditionSurfaceRaised, cornerRadius = radius)
                     drawRoundRect(ExpeditionGold, cornerRadius = radius, style = Stroke(1.dp.toPx()))
                 }
-            }.semantics(mergeDescendants = true) { if (isFocused) selected = true },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            },
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
         if (largeText) {
             Text(label, color = labelColor)

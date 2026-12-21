@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -49,6 +50,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -592,54 +594,82 @@ internal fun V2JourneyScreen(
 
 @Composable
 private fun StopPicker(selectedIndex: Int, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+    val screen = LocalConfiguration.current
+    val wide = screen.screenWidthDp > screen.screenHeightDp && screen.screenHeightDp <= 480
     val largeText = LocalDensity.current.fontScale >= 1.5f
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = ExpeditionSurface,
-        title = {
-            Text("Остановки маршрута", Modifier.semantics { heading() },
-                fontFamily = FontFamily.Serif, color = ExpeditionGold)
-        },
-        text = {
-            LazyColumn(
-                modifier = Modifier.heightIn(max = 400.dp).selectableGroup(),
-                state = list,
-            ) {
-                itemsIndexed(GlobeStopCardsV1.cards, key = { _, card -> card.occurrenceId }) { index, card ->
-                    val selected = index == selectedIndex
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .selectable(selected, role = Role.RadioButton) { onSelect(card.occurrenceId) }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    // A tall viewport can fit several rows above the selection. Re-anchor after rotation.
+    val list = key(wide, largeText) { rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex) }
+    val choices: @Composable () -> Unit = {
+        LazyColumn(
+            modifier = Modifier.heightIn(max = 400.dp).selectableGroup(),
+            state = list,
+        ) {
+            itemsIndexed(GlobeStopCardsV1.cards, key = { _, card -> card.occurrenceId }) { index, card ->
+                val selected = index == selectedIndex
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .selectable(selected, role = Role.RadioButton) { onSelect(card.occurrenceId) }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier.size(if (largeText) 44.dp else 32.dp)
+                            .background(
+                                if (selected) ExpeditionGold else ExpeditionBackground,
+                                if (selected) MaterialTheme.shapes.small else CircleShape,
+                            )
+                            .clearAndSetSemantics {},
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            Modifier.size(if (largeText) 44.dp else 32.dp)
-                                .background(
-                                    if (selected) ExpeditionGold else ExpeditionBackground,
-                                    if (selected) MaterialTheme.shapes.small else CircleShape,
-                                )
-                                .clearAndSetSemantics {},
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text((index + 1).toString(), style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) ExpeditionBackground else ExpeditionMuted)
-                        }
-                        val label = card.mapLabel()
-                        // Keep long compound names intact on either side of the hyphen.
-                        val visible = if (largeText && label.length > 10) label.replace("-", "-\n") else label
-                        Text(visible, Modifier.weight(1f).clearAndSetSemantics { text = AnnotatedString(label) },
-                            color = if (selected) ExpeditionGold else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading))
+                        Text((index + 1).toString(), style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) ExpeditionBackground else ExpeditionMuted)
                     }
+                    val label = card.mapLabel()
+                    // Keep long compound names intact on either side of the hyphen.
+                    val visible = if (!wide && largeText && label.length > 10) label.replace("-", "-\n") else label
+                    Text(visible, Modifier.weight(1f).clearAndSetSemantics { text = AnnotatedString(label) },
+                        color = if (selected) ExpeditionGold else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading))
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
-    )
+        }
+    }
+    val close: @Composable () -> Unit = {
+        TextButton(onClick = onDismiss) { Text("Закрыть") }
+    }
+    if (wide) {
+        Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.94f),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = ExpeditionSurface,
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Остановки маршрута", Modifier.weight(1f).semantics { heading() },
+                            fontFamily = FontFamily.Serif, color = ExpeditionGold,
+                            style = MaterialTheme.typography.titleLarge)
+                        close()
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    choices()
+                }
+            }
+        }
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = ExpeditionSurface,
+            title = {
+                Text("Остановки маршрута", Modifier.semantics { heading() },
+                    fontFamily = FontFamily.Serif, color = ExpeditionGold)
+            },
+            text = choices,
+            confirmButton = close,
+        )
+    }
 }
 
 @Composable

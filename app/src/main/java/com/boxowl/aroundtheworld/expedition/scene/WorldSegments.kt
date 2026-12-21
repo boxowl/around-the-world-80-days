@@ -1099,6 +1099,48 @@ private fun Ctx.parisArch(wx: Float) {
     }
 }
 
+// A continuous street behind the arch. Window positions and lights belong to each house.
+private fun Ctx.parisStreet(start: Float, end: Float) {
+    val left = sx(start, SceneLayer.MID)
+    val houses = 10
+    val width = (sx(end, SceneLayer.MID) - left) / houses
+    val slate = lerp(p.mid, p.near, 0.48f)
+    val trim = lerp(p.mid, p.far, 0.55f)
+    repeat(houses) { i ->
+        val x = left + i * width
+        if (x + width < 0f || x > d.size.width) return@repeat
+        val taper = 1f - 0.55f * i / (houses - 1)
+        val height = (0.115f + 0.058f * hash(23, i, 7.13)) * h * taper
+        val eave = 0.668f * h - height
+        val ridge = eave - width * 0.32f
+        val wall = if (i % 2 == 0) p.mid else lerp(p.mid, p.far, 0.19f)
+        d.drawRect(wall, Offset(x, eave), Size(width + 1f, 0.72f * h - eave))
+        d.drawPath(Path().apply {
+            moveTo(x, eave)
+            lineTo(x + width * 0.13f, ridge)
+            lineTo(x + width * 0.87f, ridge)
+            lineTo(x + width, eave)
+            close()
+        }, slate)
+        d.drawRect(trim, Offset(x, eave), Size(width, h * 0.004f))
+        val chimney = x + width * (if (i % 2 == 0) 0.2f else 0.74f)
+        d.drawRect(slate, Offset(chimney, ridge - width * 0.18f), Size(width * 0.09f, width * 0.2f))
+        d.drawRect(wall, Offset(x + width * 0.4f, eave - width * 0.21f), Size(width * 0.2f, width * 0.22f))
+        d.drawCircle(trim, width * 0.06f, Offset(x + width * 0.5f, eave - width * 0.14f))
+        repeat(3) { row ->
+            val y = eave + (0.013f + 0.032f * row) * h
+            if (y + 0.017f * h < 0.668f * h) {
+                repeat(3) { column ->
+                    val lit = hash(8, i * 9 + row * 3 + column, 5.77) > 0.72f
+                    val glass = if (lit) lerp(slate, p.light, p.lightAlpha * 0.66f) else slate
+                    d.drawRect(glass, Offset(x + width * (0.14f + column * 0.29f), y),
+                        Size(width * 0.13f, 0.017f * h))
+                }
+            }
+        }
+    }
+}
+
 private fun Ctx.seg4Paris(layer: SceneLayer) {
     val a4 = anchor(4)
     val a5 = anchor(5)
@@ -1112,8 +1154,12 @@ private fun Ctx.seg4Paris(layer: SceneLayer) {
             d.spire(sx(a4 + 0.7f, layer), 0.65f * h, 0.28f * h, far)
         }
         SceneLayer.MID -> {
-            roofsW(layer, a4 - 0.2f, a5 + 0.1f, 0.668f, 0.16f, mid, seed = 23, chimneys = true, taperEnd = true)
-            windowsW(layer, a4 - 0.15f, a5, 0.57f, 0.655f, seed = 8)
+            if (pairedTravellers) {
+                parisStreet(a4 - 0.2f, a5 + 0.1f)
+            } else {
+                roofsW(layer, a4 - 0.2f, a5 + 0.1f, 0.668f, 0.16f, mid, seed = 23, chimneys = true, taperEnd = true)
+                windowsW(layer, a4 - 0.15f, a5, 0.57f, 0.655f, seed = 8)
+            }
         }
         SceneLayer.NEAR -> {
             groundStrip(a4 - 0.1f, a5 + 0.05f, near)

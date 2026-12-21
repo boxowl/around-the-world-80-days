@@ -10,11 +10,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -135,6 +138,9 @@ internal fun WeeklySteps(
     if (week.windowDays == 0) return
     val largeText = LocalDensity.current.fontScale >= 1.5f
     var expanded by rememberSaveable(expeditionId) { mutableStateOf(false) }
+    // Restoring an expanded week must not move the reader away from the panorama.
+    var revealDays by remember(expeditionId) { mutableStateOf(false) }
+    val daysTarget = remember { BringIntoViewRequester() }
     val date = remember { DateTimeFormatter.ofPattern("dd.MM") }
     val weekday = remember { DateTimeFormatter.ofPattern("EE", Locale.forLanguageTag("ru")) }
     val dayLabel = remember { DateTimeFormatter.ofPattern("EE, dd.MM", Locale.forLanguageTag("ru")) }
@@ -198,7 +204,10 @@ internal fun WeeklySteps(
         }
     }
     val toggle: @Composable () -> Unit = {
-        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = {
+            expanded = !expanded
+            revealDays = expanded
+        }, modifier = Modifier.fillMaxWidth()) {
             Text(if (expanded) "Скрыть разбивку по дням" else "Показать шаги по дням",
                 textAlign = TextAlign.Center)
         }
@@ -229,14 +238,26 @@ internal fun WeeklySteps(
     ) {
         summary()
         if (largeText || expanded) {
-            days.asReversed().forEach { day ->
-                val label = if (day == today) "Сегодня, ${date.format(day)}" else dayLabel.format(day)
-                DayLine(label, stepsByDay[day], peak, largeText, day == today)
+            Column(
+                Modifier.fillMaxWidth().bringIntoViewRequester(daysTarget),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                days.asReversed().forEach { day ->
+                    val label = if (day == today) "Сегодня, ${date.format(day)}" else dayLabel.format(day)
+                    DayLine(label, stepsByDay[day], peak, largeText, day == today)
+                }
+                if (!largeText) toggle()
             }
-        } else if (week.knownDays > 0) {
-            chart()
+            LaunchedEffect(revealDays) {
+                if (revealDays) {
+                    daysTarget.bringIntoView()
+                    revealDays = false
+                }
+            }
+        } else {
+            if (week.knownDays > 0) chart()
+            toggle()
         }
-        if (!largeText) toggle()
     }
 }
 
